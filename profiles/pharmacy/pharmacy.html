@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Relief - Pharmacy Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" integrity="sha384-5e2ESR8Ycmos6g3gAKr1Jvwye8sW4U1u/cAKulfVJnkakCcMqhOudbtPnvJ+nbv7" crossorigin="anonymous">
     <link rel="stylesheet" href="../shared/styles.css">
     <link rel="stylesheet" href="pharmacy.css">
 </head>
@@ -21,11 +22,11 @@
             </div>
             <nav>
                 <ul>
-                    <li class="active"><a href="#"><i class="fas fa-home"></i> Dashboard</a></li>
-                    <li><a href="#"><i class="fas fa-prescription"></i> Prescriptions</a></li>
-                    <li><a href="#"><i class="fas fa-pills"></i> Inventory</a></li>
-                    <li><a href="#"><i class="fas fa-chart-bar"></i> Reports</a></li>
-                    <li><a href="#"><i class="fas fa-cog"></i> Settings</a></li>
+                    <li class="active"><a href="#"><i class="fas fa-home" aria-hidden="true"></i> Dashboard</a></li>
+                    <li><a href="#"><i class="fas fa-prescription" aria-hidden="true"></i> Prescriptions</a></li>
+                    <li><a href="#"><i class="fas fa-pills" aria-hidden="true"></i> Inventory</a></li>
+                    <li><a href="#"><i class="fas fa-chart-bar" aria-hidden="true"></i> Reports</a></li>
+                    <li><a href="#"><i class="fas fa-cog" aria-hidden="true"></i> Settings</a></li>
                 </ul>
             </nav>
         </aside>
@@ -35,17 +36,17 @@
                 <h1>Pharmacy Management</h1>
                 <div class="quick-actions">
                     <button class="btn primary-btn">
-                        <i class="fas fa-plus"></i> New Order
+                        <i class="fas fa-plus" aria-hidden="true"></i> New Order
                     </button>
                     <button class="btn outline-btn">
-                        <i class="fas fa-sync-alt"></i> Refresh Stock
+                        <i class="fas fa-sync-alt" aria-hidden="true"></i> Refresh Stock
                     </button>
                 </div>
             </header>
             
             <div class="dashboard-grid">
                 <section class="card pending-orders">
-                    <h2><i class="fas fa-clipboard-list"></i> Pending Orders (3)</h2>
+                    <h2><i class="fas fa-clipboard-list" aria-hidden="true"></i> Pending Orders (3)</h2>
                     <div class="order-list">
                         <div class="order-item">
                             <div class="order-header">
@@ -53,16 +54,16 @@
                                 <span class="status ready">Ready for Pickup</span>
                             </div>
                             <div class="order-details">
-                                <p><i class="fas fa-user"></i> Patient: Ramesh Patel</p>
-                                <p><i class="fas fa-clock"></i> Placed: 30 min ago</p>
-                                <p><i class="fas fa-pills"></i> 3 items</p>
+                                <p><i class="fas fa-user" aria-hidden="true"></i> Patient: Ramesh Patel</p>
+                                <p><i class="fas fa-clock" aria-hidden="true"></i> Placed: 30 min ago</p>
+                                <p><i class="fas fa-pills" aria-hidden="true"></i> 3 items</p>
                             </div>
                             <div class="order-actions">
                                 <button class="btn small-btn">
-                                    <i class="fas fa-print"></i> Print Label
+                                    <i class="fas fa-print" aria-hidden="true"></i> Print Label
                                 </button>
                                 <button class="btn small-btn outline-btn">
-                                    <i class="fas fa-check"></i> Mark Collected
+                                    <i class="fas fa-check" aria-hidden="true"></i> Mark Collected
                                 </button>
                             </div>
                         </div>
@@ -70,7 +71,7 @@
                 </section>
                 
                 <section class="card inventory-alerts">
-                    <h2><i class="fas fa-exclamation-triangle"></i> Inventory Alerts</h2>
+                    <h2><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Inventory Alerts</h2>
                     <div class="alert-list">
                         <div class="alert-item low-stock">
                             <div class="alert-details">
@@ -78,14 +79,14 @@
                                 <p>Only 5 strips remaining</p>
                             </div>
                             <button class="btn small-btn">
-                                <i class="fas fa-cart-plus"></i> Reorder
+                                <i class="fas fa-cart-plus" aria-hidden="true"></i> Reorder
                             </button>
                         </div>
                     </div>
                 </section>
                 
                 <section class="card quick-stats">
-                    <h2><i class="fas fa-chart-pie"></i> Today's Stats</h2>
+                    <h2><i class="fas fa-chart-pie" aria-hidden="true"></i> Today's Stats</h2>
                     <div class="stats-grid">
                         <div class="stat-item">
                             <h3>Orders Processed</h3>
@@ -101,7 +102,6 @@
         </main>
     </div>
 
-    <script src="https://kit.fontawesome.com/a076d05399.js"></script>
     <script src="../shared/utilities.js"></script>
     <script src="pharmacy.js"></script>
 </body>
