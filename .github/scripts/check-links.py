@@ -146,6 +146,20 @@ def validate_repository(root_dir):
                 })
                 continue
 
+            # Nested profile pages can be served by rewrites. A root-relative
+            # URL resolves to the same file even on a trailing-slash URL.
+            if rel_html_path.startswith("profiles/") and not cleaned.startswith("/"):
+                broken_references.append({
+                    "source": rel_html_path,
+                    "line": line_num,
+                    "tag": tag,
+                    "attr": attr,
+                    "target_ref": raw_val.strip(),
+                    "resolved_path": cleaned,
+                    "error": "Use a root-relative URL on nested profile pages"
+                })
+                continue
+
             # Resolve path: handle root-relative (/assets/...) and document-relative (../assets/...)
             if cleaned.startswith("/"):
                 resolved = os.path.normpath(os.path.join(root_dir, cleaned.lstrip("/\\")))
