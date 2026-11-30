@@ -136,11 +136,21 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    document.addEventListener('relief:location-changed', function() {
+    function onLocationChanged() {
         if (!map) return;
         const location = getUserLocation();
         setUserMarker(location);
         map.setView(location || DEFAULT_CENTER, location ? 13 : 7);
+    }
+
+    document.addEventListener('relief:location-changed', onLocationChanged);
+    window.addEventListener('pagehide', function(event) {
+        if (event.persisted) return;
+        document.removeEventListener('relief:location-changed', onLocationChanged);
+        if (map) map.remove();
+        map = null;
+        userMarker = null;
+        markers = [];
     });
 
     function initMap() {
@@ -159,23 +169,17 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function updateMapMarkers(pharmaciesToShow) {
-        // Clear existing markers
-        markers.forEach(marker => map.removeLayer(marker));
-        markers = [];
-
-        // Add new markers
-        pharmaciesToShow.forEach(pharmacy => {
-            const marker = L.marker([pharmacy.lat, pharmacy.lng])
-                .addTo(map)
-                .bindPopup(`<b>${pharmacy.name}</b><br>${pharmacy.location}`);
-
-            markers.push(marker);
+        if (!map) return;
+        const registry = window.ReliefMapMarkers;
+        markers = registry.replaceMarkers(map, markers, pharmaciesToShow, pharmacy => {
+            return L.marker([pharmacy.lat, pharmacy.lng]).addTo(map)
+                .bindPopup(registry.popupContent(document, pharmacy.name, [pharmacy.location]));
         });
-
-        // Adjust map view to show all markers if there are any
-        if (pharmaciesToShow.length > 0) {
-            const markerGroup = new L.featureGroup(markers);
-            map.fitBounds(markerGroup.getBounds().pad(0.2));
+        if (markers.length > 0) {
+            map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2));
+        } else {
+            const saved = getUserLocation();
+            map.setView(saved || DEFAULT_CENTER, saved ? 13 : 7);
         }
     }
 

@@ -62,7 +62,7 @@ function fakePage() {
 
 function run(extraGlobals) {
   const page = fakePage();
-  const context = vm.createContext(Object.assign({ document: page.document, window: {} }, extraGlobals));
+  const context = vm.createContext(Object.assign({ document: page.document, window: { addEventListener() {}, ReliefMapMarkers: require('../assets/js/map-markers') } }, extraGlobals));
   vm.runInContext(source, context, { filename: 'ambulances.js' });
   // Fire DOMContentLoaded for every script listener, like the browser does.
   page.listeners.DOMContentLoaded.forEach((fn) => fn());

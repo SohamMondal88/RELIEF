@@ -76,11 +76,21 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    document.addEventListener('relief:location-changed', function() {
+    function onLocationChanged() {
         if (!map) return;
         const location = getUserLocation();
         setUserMarker(location);
         if (location) map.setView(location, 13);
+    }
+
+    document.addEventListener('relief:location-changed', onLocationChanged);
+    window.addEventListener('pagehide', function(event) {
+        if (event.persisted) return;
+        document.removeEventListener('relief:location-changed', onLocationChanged);
+        if (map) map.remove();
+        map = null;
+        userMarker = null;
+        markers = [];
     });
 
     // The map library comes from a CDN. When it did not load (offline, blocked, slow) the rest of the page
@@ -120,30 +130,20 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function updateMapMarkers(ambulancesToShow) {
-        // Clear existing markers
-        markers.forEach(marker => map.removeLayer(marker));
-        markers = [];
-
-        // Add new markers with ambulance icons
-        ambulancesToShow.forEach(ambulance => {
+        if (!map) return;
+        const registry = window.ReliefMapMarkers;
+        markers = registry.replaceMarkers(map, markers, ambulancesToShow, ambulance => {
             const ambulanceIcon = L.icon({
                 iconUrl: '../assets/images/ambulance-marker.png',
                 iconSize: [32, 32],
                 iconAnchor: [16, 32],
                 popupAnchor: [0, -32]
             });
-
-            const marker = L.marker([ambulance.lat, ambulance.lng], { icon: ambulanceIcon })
-                .addTo(map)
-                .bindPopup(`<b>${ambulance.name}</b><br>${ambulance.location}<br>Phone: ${ambulance.phone}`);
-
-            markers.push(marker);
+            return L.marker([ambulance.lat, ambulance.lng], { icon: ambulanceIcon }).addTo(map)
+                .bindPopup(registry.popupContent(document, ambulance.name, [ambulance.location, "Phone: " + ambulance.phone]));
         });
-
-        // Adjust map view to show all markers if there are any
-        if (ambulancesToShow.length > 0) {
-            const markerGroup = L.featureGroup(markers);
-            map.fitBounds(markerGroup.getBounds().pad(0.2));
+        if (markers.length > 0) {
+            map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2));
         }
     }
 

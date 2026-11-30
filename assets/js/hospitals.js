@@ -179,14 +179,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function updateMapMarkers(list) {
         if (!map) return;
-        markers.forEach(marker => map.removeLayer(marker));
-        markers = [];
-        list.forEach(f => {
-            if (!U.isValidCoord(f.lat, f.lng)) return;
-            const marker = L.marker([f.lat, f.lng])
-                .addTo(map)
-                .bindPopup('<b>' + U.escapeHtml(f.name) + '</b><br>' + U.escapeHtml(f.district));
-            markers.push(marker);
+        const registry = window.ReliefMapMarkers;
+        markers = registry.replaceMarkers(map, markers, list, facility => {
+            return L.marker([facility.lat, facility.lng]).addTo(map)
+                .bindPopup(registry.popupContent(document, facility.name, [facility.district]));
         });
         if (markers.length > 0) {
             map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2));
@@ -445,9 +441,19 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // The location panel fires this when the user types a place, uses GPS or clears it
-    document.addEventListener('relief:location-changed', function() {
+    function onLocationChanged() {
         setUserMarker(readSavedLocation());
         if (facilities.length) applyFilters();
+    }
+
+    document.addEventListener('relief:location-changed', onLocationChanged);
+    window.addEventListener('pagehide', function(event) {
+        if (event.persisted) return;
+        document.removeEventListener('relief:location-changed', onLocationChanged);
+        if (map) map.remove();
+        map = null;
+        userMarker = null;
+        markers = [];
     });
 
     if (searchForm) searchForm.addEventListener('submit', e => { e.preventDefault(); applyFilters(); });
