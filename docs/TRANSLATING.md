@@ -36,7 +36,7 @@ For each key the lookup order is the selected language, then English, then the t
 
 1. Copy `en.json` to `assets/locales/<code>.json` and translate the values.
 2. Add the code to `SUPPORTED` and an `<option>` in `buildSwitcher()` in `i18n.js`. If the script needs a web font, add it next to the Bengali font loading code.
-3. Run `node --test tests/i18n.test.js`.
+3. Run `node scripts/validate-locales.js` to check both files, or `npm test` to include validation and fallback tests.
 
 ## Notes
 
