@@ -92,3 +92,66 @@ describe('language choice', () => {
         assert.strictEqual(i18n.pickLanguage(undefined, undefined), 'en');
     });
 });
+
+describe('browser lifecycle', () => {
+    function browser(saved, { blockStorage = false } = {}) {
+        const vm = require('node:vm');
+        const handlers = new Map();
+        const events = [];
+        const attrs = new Map();
+        const select = { value: '' };
+        const storage = {
+            getItem: () => {
+                if (blockStorage) throw new Error('storage blocked');
+                return saved;
+            },
+            setItem: (_key, value) => {
+                if (blockStorage) throw new Error('storage blocked');
+                saved = value;
+            },
+        };
+        const document = {
+            readyState: 'complete',
+            documentElement: { setAttribute: (name, value) => attrs.set(name, value) },
+            getElementById: (id) => id === 'relief-lang' ? select : {},
+            querySelectorAll: () => [],
+            dispatchEvent: (event) => events.push(event.detail.lang),
+        };
+        const window = { addEventListener: (type, callback) => handlers.set(type, callback) };
+        const context = {
+            window, document, navigator: { languages: ['en-US'] }, localStorage: storage,
+            CustomEvent: function (_type, { detail }) { this.detail = detail; },
+        };
+        const source = fs.readFileSync(path.join(root, 'assets/js/i18n.js'), 'utf8');
+        vm.runInNewContext(source, context);
+        return {
+            i18n: window.ReliefI18n, select, attrs, events,
+            saved: () => saved,
+            setSaved: (value) => { saved = value; },
+            fire: (type, event) => handlers.get(type)(event),
+        };
+    }
+
+    it('persists explicit selections and syncs storage changes and history restores', async () => {
+        const app = browser(null);
+        assert.equal(app.saved(), null, 'browser defaults are not saved as preferences');
+        await app.i18n.setLanguage('bn');
+        assert.equal(app.saved(), 'bn');
+        assert.equal(app.select.value, 'bn');
+
+        app.setSaved('en');
+        app.fire('storage', { key: 'relief_lang' });
+        assert.equal(app.attrs.get('lang'), 'en');
+        app.setSaved('bn');
+        app.fire('pageshow', { persisted: true });
+        assert.equal(app.select.value, 'bn');
+    });
+
+    it('uses the current choice with blocked storage and only announces the latest change', async () => {
+        const app = browser(null, { blockStorage: true });
+        await Promise.all([app.i18n.setLanguage('bn'), app.i18n.setLanguage('en')]);
+        assert.deepEqual(app.events, ['en']);
+        await app.i18n.setLanguage('bn');
+        assert.equal(app.attrs.get('lang'), 'bn');
+    });
+});

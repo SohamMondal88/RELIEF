@@ -160,25 +160,48 @@
     }
 
     function setLanguage(lang) {
+        return applyLanguage(lang, true);
+    }
+
+    var languageRequest = 0;
+
+    function applyLanguage(lang, persist) {
         if (!isSupported(lang)) lang = DEFAULT_LANG;
+        var request = ++languageRequest;
         currentLang = lang;
-        writeSaved(lang);
+        if (persist) writeSaved(lang);
         document.documentElement.setAttribute('lang', lang);
         if (lang === 'bn') ensureBengaliFont();
         var select = document.getElementById('relief-lang');
         if (select) select.value = lang;
         return Promise.all([loadDictionary(DEFAULT_LANG), loadDictionary(lang)]).then(function () {
+            if (request !== languageRequest) return;
             applyTo(document);
             document.dispatchEvent(new CustomEvent('relief:languagechange', { detail: { lang: lang } }));
         });
     }
 
+    function browserPreference(saved) {
+        var langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
+        return pickLanguage(saved, langs);
+    }
+
+    function syncLanguage(saved) {
+        var lang = browserPreference(saved);
+        if (lang !== currentLang) applyLanguage(lang, false);
+    }
+
     function init() {
         injectStyles();
-        var browserLangs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
-        currentLang = pickLanguage(readSaved(), browserLangs);
+        currentLang = browserPreference(readSaved());
         buildSwitcher();
-        setLanguage(currentLang);
+        applyLanguage(currentLang, false);
+        window.addEventListener('storage', function (event) {
+            if (event.key === STORAGE_KEY || event.key === null) syncLanguage(readSaved());
+        });
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) syncLanguage(readSaved());
+        });
     }
 
     var api = {

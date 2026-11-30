@@ -40,7 +40,7 @@ For each key the lookup order is the selected language, then English, then the t
 
 ## Notes
 
-- The selected language is saved in `localStorage` under `relief_lang`. If it is blocked or holds an unknown value, the browser language is used, then English.
+- An explicit language selection is saved in `localStorage` under `relief_lang`. If it is blocked or holds an unknown value, the browser language is used, then English. A saved choice also updates other open translated pages and is reread when Back or Forward restores a page. Hindi is outside the current locale catalogue.
 - The locale files are loaded with `fetch`, so open the site through a local server (for example `python -m http.server`). Opening a page straight from disk keeps the English text.
 - Medical content (for example the first aid guide steps) should only be translated by someone qualified to review it.
 - Please ask a native speaker to review new translations before merging.
