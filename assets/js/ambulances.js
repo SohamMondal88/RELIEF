@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', function() {
     const DS = window.DirectoryStates;
+    const SORT = window.DirectorySort;
 
     // Sample listings for demonstration. They are not real ambulance services (see the notice on the page).
     // A real source can be registered with window.ReliefDirectorySources.ambulances (directory-states.js).
@@ -8,7 +9,7 @@ document.addEventListener('DOMContentLoaded', function() {
             id: 1,
             name: "City Emergency Medical Services",
             type: "Emergency",
-            location: "123 Main St, Downtown, 1.5 miles away",
+            location: "123 Main St, Downtown",
             phone: "+1 555 911 0000",
             responseTime: "5-10 minutes",
             lat: 40.7128,
@@ -18,7 +19,7 @@ document.addEventListener('DOMContentLoaded', function() {
             id: 2,
             name: "Metro Ambulance Service",
             type: "Emergency & Non-Emergency",
-            location: "456 Oak Ave, Westside, 2.8 miles away",
+            location: "456 Oak Ave, Westside",
             phone: "+1 555 922 1111",
             responseTime: "10-15 minutes",
             lat: 40.7328,
@@ -28,7 +29,7 @@ document.addEventListener('DOMContentLoaded', function() {
             id: 3,
             name: "Regional Medical Transport",
             type: "Non-Emergency",
-            location: "789 Pine Rd, Northside, 3.2 miles away",
+            location: "789 Pine Rd, Northside",
             phone: "+1 555 933 2222",
             responseTime: "30-45 minutes",
             lat: 40.7528,
@@ -38,7 +39,7 @@ document.addEventListener('DOMContentLoaded', function() {
             id: 4,
             name: "Community Ambulance Network",
             type: "Emergency",
-            location: "321 Elm Blvd, Eastside, 4.5 miles away",
+            location: "321 Elm Blvd, Eastside",
             phone: "+1 555 944 3333",
             responseTime: "15-20 minutes",
             lat: 40.7028,
@@ -53,6 +54,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const demoNote = document.getElementById('demo-note');
     if (demoNote && DS) demoNote.textContent = DS.demoNotice('ambulances');
     const ambulanceList = document.querySelector('.ambulance-list');
+    const sortSelect = document.getElementById('ambulance-sort');
+    const SORT_CHOICES = [
+        { value: 'name', label: 'Name (A to Z)' },
+        { value: 'distance', label: 'Distance' }
+    ];
     const call911Button = document.querySelector('.btn-call-911');
     const requestButton = document.querySelector('.btn-request');
 
@@ -86,6 +92,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     document.addEventListener('relief:location-changed', function() {
+        if (ambulanceServices.length && ambulanceList.children.length) displayAmbulanceServices();
         if (!map) return;
         const location = getUserLocation();
         setUserMarker(location);
@@ -209,6 +216,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <h4>${esc(ambulance.name)}</h4>
                     <p><i class="fas fa-map-marker-alt" aria-hidden="true"></i> <span class="sr-only">Address: </span>${esc(ambulance.location)}</p>
                     <p><i class="fas fa-phone" aria-hidden="true"></i> <span class="sr-only">Phone: </span>${esc(ambulance.phone)}</p>
+                    ${ambulance.distanceKm != null && SORT ? `<p><i class="fas fa-route" aria-hidden="true"></i> ${esc(SORT.formatDistance(ambulance.distanceKm))} (from your saved location)</p>` : ''}
                     <p><i class="fas fa-clock" aria-hidden="true"></i> Response time (sample figure, not confirmed): ${esc(ambulance.responseTime)}</p>
                     ${DL ? DL.noMapNote(model) : ''}
                 </div>
@@ -218,15 +226,24 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Display ambulance services
     function displayAmbulanceServices() {
-        if (statusEl) statusEl.textContent = ambulanceServices.length + (ambulanceServices.length === 1 ? ' ambulance service listed.' : ' ambulance services listed.');
+        // Sorted by name, or by distance when a service has a valid position and the visitor's location is saved.
+        let shown = ambulanceServices;
+        let sortNote = '';
+        if (SORT) {
+            const origin = getUserLocation();
+            const result = SORT.sort(ambulanceServices, { by: sortSelect ? sortSelect.value : 'name', origin: origin ? { lat: origin[0], lng: origin[1] } : null });
+            shown = result.items;
+            sortNote = SORT.describe(result, {}, 'ambulance services');
+        }
+        if (statusEl) statusEl.textContent = shown.length + (shown.length === 1 ? ' ambulance service listed.' : ' ambulance services listed.') + (sortNote ? ' ' + sortNote : '');
         if (DL) {
-            DL.renderList(ambulanceList, ambulanceServices, {
-                label: ambulanceServices.length + ' ambulance services (sample listings)',
+            DL.renderList(ambulanceList, shown, {
+                label: shown.length + ' ambulance services (sample listings)',
                 itemClass: 'ambulance-item',
                 renderItem: itemHtml
             });
         } else {
-            ambulanceList.innerHTML = '<ul class="results-list">' + ambulanceServices.map(a => '<li class="ambulance-item">' + itemHtml(a) + '</li>').join('') + '</ul>';
+            ambulanceList.innerHTML = '<ul class="results-list">' + shown.map(a => '<li class="ambulance-item">' + itemHtml(a) + '</li>').join('') + '</ul>';
         }
     }
 
@@ -259,8 +276,14 @@ document.addEventListener('DOMContentLoaded', function() {
         alert('Opening non-emergency medical transport request form');
     });
 
+    if (sortSelect) {
+        sortSelect.addEventListener('change', () => { displayAmbulanceServices(); });
+        sortSelect.setAttribute('aria-describedby', 'directory-status');
+    }
+
     function showAmbulances(items) {
         ambulanceServices = items;
+        if (SORT && sortSelect) SORT.syncSelect(sortSelect, items, SORT_CHOICES);
         displayAmbulanceServices();
         updateMapMarkers(items);
     }
@@ -276,8 +299,8 @@ document.addEventListener('DOMContentLoaded', function() {
             source: DS.sourceFor('ambulances', () => SAMPLE_AMBULANCES, window),
             isRecord: a => Boolean(a && typeof a.name === 'string' && a.name.trim()),
             onReady: showAmbulances,
-            onError: () => updateMapMarkers([]),
-            onEmpty: () => updateMapMarkers([])
+            onError: () => { ambulanceServices = []; updateMapMarkers([]); },
+            onEmpty: () => { ambulanceServices = []; updateMapMarkers([]); }
         }).run();
     } else {
         showAmbulances(SAMPLE_AMBULANCES);

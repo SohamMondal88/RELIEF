@@ -76,7 +76,7 @@
 
             <div class="search-filters">
                 <div class="search-box">
-                    <input type="text" maxlength="100" placeholder="Search by pharmacy name or medicine" aria-label="Search by pharmacy name or medicine">
+                    <input type="text" maxlength="100" placeholder="Search by pharmacy name or address" aria-label="Search by pharmacy name or address">
                     <button type="submit" aria-label="Search"><i class="fas fa-search" aria-hidden="true"></i></button>
                 </div>
                 <div class="filters">
@@ -93,7 +93,7 @@
                     <div class="filter-group">
                         <label for="location">Location</label>
                         <select id="location">
-                            <option value="">Near Me</option>
+                            <option value="">Any location</option>
                             <option value="downtown">Downtown</option>
                             <option value="suburb">Suburb</option>
                             <option value="north">North Area</option>
@@ -119,9 +119,9 @@
                     <div class="sort-options">
                         <span>Sort by:</span>
                         <select aria-label="Sort pharmacies by">
+                            <option value="name">Name (A to Z)</option>
                             <option value="distance">Distance</option>
-                            <option value="rating">Rating</option>
-                            <option value="delivery">Delivery Available</option>
+                            <option value="delivery">Home delivery listed first</option>
                         </select>
                     </div>
                 </div>
@@ -222,6 +222,7 @@
     <script src="../assets/js/request-resilience.js"></script>
     <script src="../assets/js/directory-states.js"></script>
     <script src="../assets/js/directory-list.js"></script>
+    <script src="../assets/js/directory-sort.js"></script>
     <script src="../assets/js/pharmacies.js"></script>
 
     <script src="../assets/js/i18n.js"></script>

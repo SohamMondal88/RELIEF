@@ -9,7 +9,8 @@ const { makeElement, makeDocument, loadScripts, flush } = require('./fake-dom');
 const SHARED = [
   'assets/js/request-resilience.js',
   'assets/js/directory-states.js',
-  'assets/js/directory-list.js'
+  'assets/js/directory-list.js',
+  'assets/js/directory-sort.js'
 ];
 
 // A map box inside its container, like .map-container on the pages.
@@ -46,7 +47,7 @@ const LAYOUTS = {
     '.search-box input': input(),
     '#specialty': select(), '#location': select(), '#availability': select(),
     '.btn-filter': makeElement('button'),
-    '.sort-options select': select('distance'),
+    '.sort-options select': select('name'),
     '#directory-status': makeElement('p'),
     '#demo-note': makeElement('p')
   }),
@@ -55,13 +56,14 @@ const LAYOUTS = {
     '.search-box input': input(),
     '#pharmacy-type': select(), '#location': select(), '#services': select(),
     '.btn-filter': makeElement('button'),
-    '.sort-options select': select('distance'),
+    '.sort-options select': select('name'),
     '#directory-status': makeElement('p'),
     '#demo-note': makeElement('p'),
     '#map': mapBox()
   }),
   ambulances: () => ({
     '.ambulance-list': makeElement('div'),
+    '#ambulance-sort': select('name'),
     '.btn-call-911': makeElement('button'),
     '.btn-request': makeElement('button'),
     '#directory-status': makeElement('p'),

@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const R = typeof ReliefResilience !== 'undefined' ? ReliefResilience : null;
     const DS = window.DirectoryStates;
     const DL = window.DirectoryList;
+    const SORT = window.DirectorySort;
     const DEFAULT_CENTER = [22.9868, 87.8550]; // West Bengal, used when no location is saved
 
     const hospitalsList = document.querySelector('.hospitals-list');
@@ -25,7 +26,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const statusEl = document.getElementById('directory-status');
     const locateButton = document.getElementById('use-my-location');
 
-    if (!hospitalsList || !U || !DS || !DL) return;
+    if (!hospitalsList || !U || !DS || !DL || !SORT) return;
 
     let facilities = [];
     let reviewPolicy = U.getReviewPolicy(null);
@@ -244,7 +245,16 @@ document.addEventListener('DOMContentLoaded', function() {
         if (accessibilityGroup) accessibilityGroup.hidden = options.accessibility.length === 0;
         fillSelect(hoursFilter, 'Any hours', options.hours, v => U.HOURS_LABELS[v] || v);
         if (hoursGroup) hoursGroup.hidden = options.hours.length === 0;
+        // Distance needs a facility with a valid position, the hours sort needs one with hours.
+        SORT.syncSelect(sortSelect, facilities, SORT_CHOICES);
+        if (sortSelect) sortSelect.setAttribute('aria-describedby', 'directory-status');
     }
+
+    const SORT_CHOICES = [
+        { value: 'name', label: 'Name (A to Z)' },
+        { value: 'distance', label: 'Distance' },
+        { value: 'hours', label: 'Opening hours listed first' }
+    ];
 
     function currentCriteria() {
         return {
@@ -381,11 +391,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const summary = U.filterWithSummary(facilities, criteria);
         const sortBy = sortSelect ? sortSelect.value : 'name';
         const location = readSavedLocation();
-        const sorted = U.sortFacilities(summary.items, sortBy, location);
+        // Sorting is deterministic and only uses fields the record has: name, a valid position, or supplied hours.
+        const sortResult = SORT.sort(summary.items, { by: sortBy, origin: location });
+        const sorted = sortResult.items;
         const notes = [];
-        if (sortBy === 'distance' && !location) {
-            notes.push('Distance sorting needs your location, so the list is sorted A to Z. Use the "Use my location" button.');
-        }
+        const sortNote = SORT.describe(sortResult, { hours: 'facilities that list opening hours' }, 'facilities');
+        if (sortNote) notes.push(sortNote);
         if (summary.unknownHours > 0) {
             notes.push(summary.unknownHours + (summary.unknownHours === 1 ? ' facility was' : ' facilities were') +
                 ' left out because its opening hours are unknown or not checked. That does not mean it is closed.');

@@ -72,7 +72,7 @@
 
             <div class="search-filters">
                 <div class="search-box">
-                    <input type="text" maxlength="100" placeholder="Search by specialty, doctor name, or condition" aria-label="Search by specialty, doctor name, or condition">
+                    <input type="text" maxlength="100" placeholder="Search by specialty or doctor name" aria-label="Search by specialty or doctor name">
                     <button type="submit" aria-label="Search"><i class="fas fa-search" aria-hidden="true"></i></button>
                 </div>
                 <div class="filters">
@@ -80,32 +80,16 @@
                         <label for="specialty">Specialty</label>
                         <select id="specialty">
                             <option value="">All Specialties</option>
-                            <option value="cardiologist">Cardiologist</option>
-                            <option value="dentist">Dentist</option>
-                            <option value="dermatologist">Dermatologist</option>
-                            <option value="gp">General Practitioner</option>
-                            <option value="neurologist">Neurologist</option>
-                            <option value="pediatrician">Pediatrician</option>
-                            <option value="psychiatrist">Psychiatrist</option>
                         </select>
                     </div>
                     <div class="filter-group">
                         <label for="location">Location</label>
                         <select id="location">
-                            <option value="">Near Me</option>
+                            <option value="">Any location</option>
                             <option value="downtown">Downtown</option>
                             <option value="suburb">Suburb</option>
                             <option value="north">North Area</option>
                             <option value="south">South Area</option>
-                        </select>
-                    </div>
-                    <div class="filter-group">
-                        <label for="availability">Availability</label>
-                        <select id="availability">
-                            <option value="">Any Time</option>
-                            <option value="today">Today</option>
-                            <option value="tomorrow">Tomorrow</option>
-                            <option value="week">This Week</option>
                         </select>
                     </div>
                     <button class="btn-filter"><i class="fas fa-filter" aria-hidden="true"></i> Filter</button>
@@ -118,9 +102,7 @@
                     <div class="sort-options">
                         <span>Sort by:</span>
                         <select aria-label="Sort doctors by">
-                            <option value="distance">Distance</option>
-                            <option value="rating">Rating</option>
-                            <option value="availability">Availability</option>
+                            <option value="name">Name (A to Z)</option>
                         </select>
                     </div>
                 </div>
@@ -219,6 +201,7 @@
     <script src="../assets/js/request-resilience.js"></script>
     <script src="../assets/js/directory-states.js"></script>
     <script src="../assets/js/directory-list.js"></script>
+    <script src="../assets/js/directory-sort.js"></script>
     <script src="../assets/js/doctors.js"></script>
 
     <script src="../assets/js/i18n.js"></script>

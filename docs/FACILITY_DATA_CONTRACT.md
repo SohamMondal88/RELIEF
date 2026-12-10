@@ -41,6 +41,21 @@ The hospitals page offers a filter only when some record has the data behind it.
   - A day that is not in the text is **unknown**, not closed. Write `Sun closed` to say it is closed.
 - Records whose hours are unknown (none, unreadable, not verified, day not listed) are neither open nor closed. An "open now" search leaves them out and says how many, and that this does not mean they are closed.
 
+## How the directories sort (Issue #86)
+
+`assets/js/directory-sort.js` is the only sorter. Every sort is a total order: the chosen key, then name (ignoring case), then `id`, then the position in the input, so the same records always give the same list.
+
+| Sort | Uses | Records without it |
+| --- | --- | --- |
+| Name (A to Z) | `name` | sorted by `id` |
+| Distance | a valid `lat` and `lng` on the record **and** a valid saved visitor location | last, A to Z, with no distance shown |
+| Opening hours listed first (hospitals) | `hours` has real text. The text is not read, only its presence | after those with hours, A to Z |
+| Home delivery listed first (pharmacies) | `services` includes "Home Delivery" | after those that list it, A to Z |
+
+A position is valid when both numbers are finite and in range and the pair is not `0,0`. Text such as "2.5 miles away" in an address is never turned into a distance. If distance is chosen without a saved location, or no record has a valid position, the list is sorted A to Z and the status line says why. A sort choice is only offered when at least one record can be ordered by it. There is no rating, popularity or "available now" sort because the directories carry no such data, and the sample doctor and pharmacy listings no longer show ratings, reviews or availability.
+
+The status line (`role="status"`) reports the count, the filters in use and any sort note, and an empty result lists the filters in use with a "Clear all filters" button.
+
 ## What happens to a bad record
 
 On the hospitals page each record is checked before it is used:

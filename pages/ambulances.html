@@ -135,6 +135,12 @@
             <div class="nearby-ambulances">
                 <h3>Ambulance services (sample listings)</h3>
                 <p class="demo-note" id="demo-note" role="note"></p>
+                <div class="sort-options">
+                    <label for="ambulance-sort">Sort by:</label>
+                    <select id="ambulance-sort">
+                        <option value="name">Name (A to Z)</option>
+                    </select>
+                </div>
                 <p id="directory-status" class="directory-status" role="status" aria-live="polite"></p>
                 <div class="ambulance-list">
                     <!-- Ambulance services will be populated by JavaScript -->
@@ -229,6 +235,7 @@
     <script src="../assets/js/request-resilience.js"></script>
     <script src="../assets/js/directory-states.js"></script>
     <script src="../assets/js/directory-list.js"></script>
+    <script src="../assets/js/directory-sort.js"></script>
     <script src="../assets/js/ambulances.js"></script>
     <script src="../assets/js/emergency-sos.js"></script>
 

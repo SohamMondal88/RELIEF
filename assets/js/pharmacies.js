@@ -1,7 +1,8 @@
 document.addEventListener('DOMContentLoaded', function() {
     const DS = window.DirectoryStates;
     const DL = window.DirectoryList;
-    if (!DS || !DL) return;
+    const SORT = window.DirectorySort;
+    if (!DS || !DL || !SORT) return;
 
     // Sample listings for demonstration. They are not real pharmacies (see the notice on the page).
     // A real source can be registered with window.ReliefDirectorySources.pharmacies (directory-states.js).
@@ -10,7 +11,7 @@ document.addEventListener('DOMContentLoaded', function() {
             id: 1,
             name: "City Pharmacy",
             type: "Chain Pharmacy",
-            location: "123 Main St, Downtown, 1.2 miles away",
+            location: "123 Main St, Downtown",
             services: ["Home Delivery", "Vaccines"],
             phone: "+1 555 123 4567",
             hours: {
@@ -18,7 +19,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 sat: "9:00 AM - 8:00 PM",
                 sun: "10:00 AM - 6:00 PM"
             },
-            rating: 4.5,
             lat: 40.7128,
             lng: -74.0060,
             image: "../assets/images/pharmacy1.jpg"
@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded', function() {
             id: 2,
             name: "24-Hour Drug Mart",
             type: "24-Hour",
-            location: "456 Oak Ave, Westside, 2.5 miles away",
+            location: "456 Oak Ave, Westside",
             services: ["24-Hour", "Home Delivery", "Compounding"],
             phone: "+1 555 234 5678",
             hours: {
@@ -35,7 +35,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 sat: "Open 24 hours",
                 sun: "Open 24 hours"
             },
-            rating: 4.2,
             lat: 40.7328,
             lng: -74.0260,
             image: "../assets/images/pharmacy2.jpg"
@@ -44,7 +43,7 @@ document.addEventListener('DOMContentLoaded', function() {
             id: 3,
             name: "Greenleaf Pharmacy",
             type: "Independent",
-            location: "789 Pine Rd, Northside, 1.8 miles away",
+            location: "789 Pine Rd, Northside",
             services: ["Compounding", "Vaccines"],
             phone: "+1 555 345 6789",
             hours: {
@@ -52,7 +51,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 sat: "9:00 AM - 5:00 PM",
                 sun: "Closed"
             },
-            rating: 4.7,
             lat: 40.7528,
             lng: -74.0160,
             image: "../assets/images/pharmacy3.jpg"
@@ -61,7 +59,7 @@ document.addEventListener('DOMContentLoaded', function() {
             id: 4,
             name: "General Hospital Pharmacy",
             type: "Hospital Pharmacy",
-            location: "321 Elm Blvd, Eastside, 3.2 miles away",
+            location: "321 Elm Blvd, Eastside",
             services: ["Specialty Medications"],
             phone: "+1 555 456 7890",
             hours: {
@@ -69,7 +67,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 sat: "9:00 AM - 5:00 PM",
                 sun: "10:00 AM - 4:00 PM"
             },
-            rating: 4.3,
             lat: 40.7028,
             lng: -73.9960,
             image: "../assets/images/pharmacy4.jpg"
@@ -78,7 +75,7 @@ document.addEventListener('DOMContentLoaded', function() {
             id: 5,
             name: "QuickCare Pharmacy",
             type: "Chain Pharmacy",
-            location: "654 Maple St, Downtown, 0.7 miles away",
+            location: "654 Maple St, Downtown",
             services: ["Home Delivery", "Vaccines"],
             phone: "+1 555 567 8901",
             hours: {
@@ -86,7 +83,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 sat: "8:00 AM - 10:00 PM",
                 sun: "9:00 AM - 8:00 PM"
             },
-            rating: 4.1,
             lat: 40.7128,
             lng: -74.0160,
             image: "../assets/images/pharmacy5.jpg"
@@ -95,7 +91,7 @@ document.addEventListener('DOMContentLoaded', function() {
             id: 6,
             name: "Southside Drugs",
             type: "Independent",
-            location: "987 Cedar Ln, Southside, 4.0 miles away",
+            location: "987 Cedar Ln, Southside",
             services: ["Compounding"],
             phone: "+1 555 678 9012",
             hours: {
@@ -103,7 +99,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 sat: "9:00 AM - 4:00 PM",
                 sun: "Closed"
             },
-            rating: 4.4,
             lat: 40.6928,
             lng: -74.0360,
             image: "../assets/images/pharmacy6.jpg"
@@ -150,6 +145,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     document.addEventListener('relief:location-changed', function() {
+        if (pharmacies.length) filterPharmacies();
         if (!map) return;
         const location = getUserLocation();
         setUserMarker(location);
@@ -219,18 +215,43 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Filter pharmacies based on search and filters
+    // The option values on the page, and the pharmacy type each one means.
+    const TYPE_BY_FILTER = { '24-hour': '24-hour', chain: 'chain pharmacy', independent: 'independent', hospital: 'hospital pharmacy' };
+
+    function selectedText(select) {
+        const option = select && select.options ? select.options[select.selectedIndex] : null;
+        return option ? option.textContent : (select ? select.value : '');
+    }
+
+    function currentFilterLabels() {
+        return SORT.activeFilterLabels([
+            { label: 'Search', value: searchInput.value.trim() },
+            { label: 'Type', value: pharmacyTypeFilter.value, text: selectedText(pharmacyTypeFilter) },
+            { label: 'Location', value: locationFilter.value, text: selectedText(locationFilter) },
+            { label: 'Service', value: servicesFilter.value, text: selectedText(servicesFilter) }
+        ]);
+    }
+
+    function resetFilters() {
+        searchInput.value = '';
+        [pharmacyTypeFilter, locationFilter, servicesFilter].forEach(select => { select.value = ''; });
+        filterPharmacies();
+        searchInput.focus();
+    }
+
+    // Filter pharmacies based on search and filters
     function filterPharmacies() {
-        const searchTerm = searchInput.value.toLowerCase();
+        const searchTerm = searchInput.value.trim().toLowerCase();
         const pharmacyType = pharmacyTypeFilter.value;
         const location = locationFilter.value;
         const services = servicesFilter.value;
 
         const filteredPharmacies = pharmacies.filter(pharmacy => {
-            const matchesSearch =
+            const matchesSearch = !searchTerm ||
                 pharmacy.name.toLowerCase().includes(searchTerm) ||
                 pharmacy.location.toLowerCase().includes(searchTerm);
 
-            const matchesPharmacyType = !pharmacyType || pharmacy.type.toLowerCase() === pharmacyType.toLowerCase().replace('-', ' ');
+            const matchesPharmacyType = !pharmacyType || String(pharmacy.type).toLowerCase() === (TYPE_BY_FILTER[pharmacyType] || pharmacyType.toLowerCase());
             const matchesLocation = !location || pharmacy.location.toLowerCase().includes(location.toLowerCase());
             const matchesServices = !services || pharmacy.services.some(s =>
                 s.toLowerCase().includes(services.toLowerCase().replace('-', ' ')));
@@ -241,25 +262,18 @@ document.addEventListener('DOMContentLoaded', function() {
         displayPharmacies(filteredPharmacies);
     }
 
-    // Sort pharmacies
-    function sortPharmacies(pharmaciesList, sortBy) {
-        return [...pharmaciesList].sort((a, b) => {
-            if (sortBy === 'rating') {
-                return b.rating - a.rating;
-            } else if (sortBy === 'delivery') {
-                // Sort by delivery availability
-                const aHasDelivery = a.services.includes("Home Delivery");
-                const bHasDelivery = b.services.includes("Home Delivery");
-                if (aHasDelivery && !bHasDelivery) return -1;
-                if (!aHasDelivery && bHasDelivery) return 1;
-                return 0;
-            } else {
-                // Default sort by distance (mock implementation)
-                const aDistance = parseFloat(a.location.match(/\d+\.\d+|\d+/)[0]);
-                const bDistance = parseFloat(b.location.match(/\d+\.\d+|\d+/)[0]);
-                return aDistance - bDistance;
-            }
-        });
+    // Sorting is deterministic and uses only what a record says: its name, a valid position, or its services.
+    // There is no rating sort: the listings carry no ratings.
+    const SORT_CHOICES = [
+        { value: 'name', label: 'Name (A to Z)' },
+        { value: 'distance', label: 'Distance' },
+        { value: 'delivery', label: 'Home delivery listed first' }
+    ];
+    const SORT_FLAGS = { delivery: p => Array.isArray(p.services) && p.services.includes('Home Delivery') };
+
+    function sortPharmacies(list, sortBy) {
+        const origin = getUserLocation();
+        return SORT.sort(list, { by: sortBy, origin: origin ? { lat: origin[0], lng: origin[1] } : null, flags: SORT_FLAGS });
     }
 
     // Display pharmacies in the UI
@@ -267,15 +281,20 @@ document.addEventListener('DOMContentLoaded', function() {
         pharmaciesList.innerHTML = '';
 
         if (pharmaciesToDisplay.length === 0) {
-            DS.show(pharmaciesList, 'no-match', { kind: 'pharmacies' });
+            const labels = currentFilterLabels();
+            DS.show(pharmaciesList, 'no-match', { kind: 'pharmacies', hasFilters: labels.length > 0, activeFilters: labels }, { onClearFilters: resetFilters });
             if (statusEl) statusEl.textContent = DS.statusText('no-match', { kind: 'pharmacies' });
             updateMapMarkers([]);
             return;
         }
         if (statusEl) statusEl.textContent = pharmaciesToDisplay.length + (pharmaciesToDisplay.length === 1 ? ' pharmacy found.' : ' pharmacies found.');
 
-        const sortBy = sortSelect.value;
-        const sortedPharmacies = sortPharmacies(pharmaciesToDisplay, sortBy);
+        const sortResult = sortPharmacies(pharmaciesToDisplay, sortSelect.value);
+        const sortedPharmacies = sortResult.items;
+        const sortNote = SORT.describe(sortResult, { delivery: 'pharmacies that list home delivery' }, 'pharmacies');
+        const activeLabels = currentFilterLabels();
+        if (statusEl && activeLabels.length) statusEl.textContent += ' Filters: ' + activeLabels.join('; ') + '.';
+        if (statusEl && sortNote) statusEl.textContent += ' ' + sortNote;
 
         const count = sortedPharmacies.length + (sortedPharmacies.length === 1 ? ' pharmacy' : ' pharmacies');
         DL.renderList(pharmaciesList, sortedPharmacies, {
@@ -290,6 +309,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <h4 class="pharmacy-name">${DS.escapeHtml(pharmacy.name)}</h4>
                     <p class="pharmacy-type">${DS.escapeHtml(pharmacy.type)}</p>
                     <p class="pharmacy-location"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> <span class="sr-only">Address: </span>${DS.escapeHtml(pharmacy.location)}</p>
+                    ${pharmacy.distanceKm != null ? `<p class="pharmacy-distance">${DS.escapeHtml(SORT.formatDistance(pharmacy.distanceKm))} (from your saved location)</p>` : ''}
                     <p class="pharmacy-phone"><span class="sr-only">Phone: </span>${DS.escapeHtml(pharmacy.phone)}</p>
                     <div class="pharmacy-services">
                         ${(pharmacy.services || []).map(service =>
@@ -383,6 +403,8 @@ document.addEventListener('DOMContentLoaded', function() {
         isRecord: p => Boolean(p && typeof p.name === 'string' && p.name.trim() && typeof p.location === 'string' && Array.isArray(p.services)),
         onReady: items => {
             pharmacies = items;
+            SORT.syncSelect(sortSelect, pharmacies, SORT_CHOICES, SORT_FLAGS);
+            sortSelect.setAttribute('aria-describedby', 'directory-status');
             filterPharmacies();
         },
         onError: () => updateMapMarkers([]),

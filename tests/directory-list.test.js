@@ -287,8 +287,9 @@ test('pharmacies and ambulances: invalid positions stay in the list and out of t
     assert.strictEqual(fl.log.markers[0].options.title, 'Valid One');
     assert.strictEqual(items.filter((li) => li.innerHTML.includes('Not shown on the map')).length, 3, kind);
     assert.ok(items.every((li) => li.innerHTML.includes('aria-label="Call ')), kind + ': call links are named');
-    assert.ok(items[0].innerHTML.includes('btn-show-on-map'), kind);
-    assert.ok(!items[1].innerHTML.includes('btn-show-on-map'), kind);
+    const valid = items.find((li) => /Valid One/.test(li.innerHTML));
+    assert.ok(valid.innerHTML.includes('btn-show-on-map'), kind);
+    assert.ok(items.filter((li) => li !== valid).every((li) => !li.innerHTML.includes('btn-show-on-map')), kind);
   }
 });
 
