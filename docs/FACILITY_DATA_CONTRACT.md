@@ -22,6 +22,7 @@ Current version: **1**
 | `verified` | no | `true` / `false` | `true` needs `source` and `lastChecked` |
 | `source` | no | text or `null` | Where the information came from, up to 300 characters |
 | `lastChecked` | no | `YYYY-MM-DD` | A real date, not in the future |
+| `sample` | no | `true` / `false` | `true` marks an example record. It is always labelled "Sample data", never "Verified", and is left out of the "verified only" filter |
 
 Missing, `null` and absent optional fields are all fine. The directory shows "Not verified",
 omits unknown contact details and sorts facilities without coordinates last.
@@ -62,6 +63,24 @@ Shared fake hospital, doctor, pharmacy and ambulance records for other tests liv
 
 To cover a new rule, add a case to `invalid-records.json`.
 
+## Status labels
+
+The list, the map popups and the legend all take their wording from `assets/js/facility-status.js`, so they cannot disagree:
+
+| Label | When |
+| --- | --- |
+| Verified | `reviewState` is `verified` and the record has a source, a checker and a recent date |
+| Not verified | `reviewState` is `pending`, or `verified` without that evidence |
+| Needs re-checking | `stale`, or `verified` with an old date |
+| Could not be confirmed | `rejected` |
+| Sample data | `sample: true` (wins over everything else) |
+| Status unavailable | no usable `reviewState` or true/false `verified` on the record |
+
+A missing status is never read as verified. The legend under the list only describes the labels that appear in the records currently
+shown, with a count, so it never suggests a state that no record has. Labels are always written out; colour and border style are extras.
+The built-in pharmacy and ambulance example lists are marked `sample: true` in code and show "Sample data".
+
 ## Changelog
 
 - **1**: first version. Required `id`, `name`, `type`, `district`; optional contact, location and verification fields.
+- **1** (additive): optional `sample` field and the status labels above. No version bump.

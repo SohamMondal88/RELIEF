@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', function() {
-    // Mock pharmacy data
+    // Mock pharmacy data. Every record is an example, not a real pharmacy, so it is marked sample: true.
     const pharmacies = [
         {
             id: 1,
@@ -103,7 +103,28 @@ document.addEventListener('DOMContentLoaded', function() {
             lng: -74.0360,
             image: "../assets/images/pharmacy6.jpg"
         }
-    ];
+    ].map(p => Object.assign({ sample: true }, p));
+
+    // Data status labels (Issue #110). These lists are built-in example records, so they are labelled "Sample data"
+    // in the list, in the map popups and in the legend. Nothing here is shown as verified.
+    const S = window.FacilityStatus;
+    function statusBadge(record) {
+        return S ? S.badgeHtml(S.statusOf(record)) : '<span class="verify-badge badge-unavailable">Status unavailable</span>';
+    }
+    function showLegend(listEl, records) {
+        if (!S || !listEl || !listEl.parentNode) return;
+        let box = document.getElementById('facility-status-legend');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'facility-status-legend';
+            box.className = 'fs-legend';
+            box.setAttribute('role', 'region');
+            box.setAttribute('aria-label', 'What the data labels mean');
+            listEl.parentNode.insertBefore(box, listEl);
+        }
+        box.innerHTML = S.legendHtml(records);
+        box.hidden = box.innerHTML === '';
+    }
 
     // DOM elements
     const pharmaciesList = document.querySelector('.pharmacies-list');
@@ -167,7 +188,7 @@ document.addEventListener('DOMContentLoaded', function() {
         pharmaciesToShow.forEach(pharmacy => {
             const marker = L.marker([pharmacy.lat, pharmacy.lng])
                 .addTo(map)
-                .bindPopup(`<b>${pharmacy.name}</b><br>${pharmacy.location}`);
+                .bindPopup(`<b>${pharmacy.name}</b><br>${pharmacy.location}<br>${statusBadge(pharmacy)}`);
 
             markers.push(marker);
         });
@@ -227,6 +248,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Display pharmacies in the UI
     function displayPharmacies(pharmaciesToDisplay) {
         pharmaciesList.innerHTML = '';
+        showLegend(pharmaciesList, pharmaciesToDisplay);
 
         if (pharmaciesToDisplay.length === 0) {
             pharmaciesList.innerHTML = '<p class="no-results">No pharmacies found matching your criteria.</p>';
@@ -244,6 +266,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <div class="pharmacy-info">
                     <h4 class="pharmacy-name">${pharmacy.name}</h4>
                     <p class="pharmacy-type">${pharmacy.type}</p>
+                    <p class="pharmacy-status">${statusBadge(pharmacy)}</p>
                     <p class="pharmacy-location"><i class="fas fa-map-marker-alt"></i> ${pharmacy.location}</p>
                     <div class="pharmacy-services">
                         ${pharmacy.services.map(service =>

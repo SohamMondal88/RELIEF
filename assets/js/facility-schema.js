@@ -29,7 +29,7 @@
   const KNOWN_TYPES = ['hospital', 'phc', 'clinic', 'pharmacy', 'diagnostic'];
 
   const REQUIRED_FIELDS = ['id', 'name', 'type', 'district'];
-  const OPTIONAL_FIELDS = ['address', 'phone', 'hours', 'services', 'lat', 'lng', 'verified', 'source', 'lastChecked'];
+  const OPTIONAL_FIELDS = ['address', 'phone', 'hours', 'services', 'lat', 'lng', 'verified', 'source', 'lastChecked', 'sample'];
 
   const LIMITS = {
     id: 64,
@@ -168,6 +168,9 @@
     // Verification must be backed by evidence.
     if (record.verified !== undefined && record.verified !== null && typeof record.verified !== 'boolean') {
       errors.push('verified must be true or false');
+    }
+    if (record.sample !== undefined && record.sample !== null && typeof record.sample !== 'boolean') {
+      errors.push('sample must be true or false');
     }
     if (record.lastChecked !== undefined && record.lastChecked !== null) {
       const today = new Date(now !== undefined ? now : Date.now()).toISOString().slice(0, 10);
