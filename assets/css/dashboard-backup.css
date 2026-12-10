@@ -1,0 +1,86 @@
+/* Back up and restore section on the dashboard (Issue #82). */
+.backup-card {
+    margin-top: 20px;
+}
+
+.backup-warning {
+    padding: 10px 12px;
+    border: 1px solid #f5c26b;
+    border-radius: 10px;
+    background: #fff8e8;
+    color: #5c3b00;
+}
+
+.backup-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 12px 0;
+}
+
+.backup-restore label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+
+.backup-file-input {
+    max-width: 100%;
+}
+
+.backup-preview {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border: 2px solid #d92d20;
+    border-radius: 10px;
+    background: #fff1f0;
+    color: #7a1410;
+}
+
+.backup-preview h3 {
+    margin-top: 0;
+}
+
+.backup-status {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid #dbe7ff;
+    background: #f0f6ff;
+}
+
+.backup-status p {
+    margin: 0 0 6px;
+}
+
+.backup-status ul {
+    margin: 0 0 6px;
+    padding-left: 20px;
+}
+
+.backup-status--success {
+    border-color: #1a7f4b;
+    background: #effaf3;
+    color: #0e4d2c;
+}
+
+.backup-status--error {
+    border-color: #d92d20;
+    background: #fff1f0;
+    color: #7a1410;
+}
+
+#backup-export:focus-visible,
+.backup-file-input:focus-visible,
+.backup-preview .btn:focus-visible,
+.backup-preview h3:focus-visible,
+.backup-status:focus-visible {
+    outline: 3px solid #134293;
+    outline-offset: 2px;
+}
+
+.backup-preview[hidden],
+.backup-status[hidden] {
+    display: none;
+}
