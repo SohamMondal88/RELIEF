@@ -1,0 +1,30 @@
+<link rel="stylesheet" href="{{assets}}css/site-chrome.css">
+<nav class="navbar" aria-label="Main navigation">
+    <div class="container">
+        <div class="navbar-left">
+            <ul class="nav-links" id="main-nav-links">
+                <li><a href="{{home}}" data-i18n="nav.home">Home</a></li>
+                <li><a href="{{pages}}ambulances.html" class="nav-emergency" data-i18n="nav.emergency">Emergency</a></li>
+            </ul>
+        </div>
+
+        <div class="navbar-center">
+            <div class="logo">
+                <img src="{{assets}}images/logo.jpg" alt="Relief Logo">
+            </div>
+        </div>
+
+        <div class="navbar-right">
+            <ul class="nav-links" id="main-nav-actions">
+                <li><a href="{{pages}}login.html" class="btn-login" data-i18n="nav.login">Login</a></li>
+                <li><a href="{{pages}}signup.html" class="btn-signup" data-i18n="nav.signup">Sign Up</a></li>
+            </ul>
+
+            <button class="hamburger" aria-label="Mobile menu" data-i18n-attr="aria-label:nav.menu" aria-expanded="false" aria-controls="main-nav-links main-nav-actions">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+    </div>
+</nav>

@@ -281,6 +281,12 @@ Security headers and the Content Security Policy are described in `docs/SECURITY
 | A feature works only after opening with Live Server | Continue using a local HTTP server for testing and check for browser restrictions affecting direct `file://` access. |
 | A page works locally but not after deployment | Check deployed asset paths, hosting configuration, browser console errors, and any integration-specific origin or access restrictions. |
 
+### Changing the header or footer
+
+The navbar and footer of the directory and sign-in pages are generated from `scripts/site-chrome/`. Edit
+the template, run `node scripts/site-chrome.js`, and `tests/site-chrome.test.js` keeps every page in step.
+See [Shared header and footer](SHARED_HEADER_FOOTER.md).
+
 ## 10. Before opening a pull request
 
 - [ ] I worked on an issue assigned to me or received maintainer permission.
