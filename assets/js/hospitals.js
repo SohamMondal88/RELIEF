@@ -2,6 +2,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const U = window.FacilityUtils;
     const DATA_URL = '../assets/data/facilities.json';
     const R = typeof ReliefResilience !== 'undefined' ? ReliefResilience : null;
+    const DS = window.DirectoryStates;
+    const DL = window.DirectoryList;
     const DEFAULT_CENTER = [22.9868, 87.8550]; // West Bengal, used when no location is saved
 
     const hospitalsList = document.querySelector('.hospitals-list');
@@ -16,12 +18,14 @@ document.addEventListener('DOMContentLoaded', function() {
     const statusEl = document.getElementById('directory-status');
     const locateButton = document.getElementById('use-my-location');
 
-    if (!hospitalsList || !U) return;
+    if (!hospitalsList || !U || !DS || !DL) return;
 
     let facilities = [];
     let reviewPolicy = U.getReviewPolicy(null);
     let map = null;
     let markers = [];
+    const markerById = {};
+    let mapAccess = null;
     let userMarker = null;
 
     // Saved facilities live in localStorage so they work offline
@@ -157,23 +161,32 @@ document.addEventListener('DOMContentLoaded', function() {
     function initMap() {
         const mapEl = document.getElementById('map');
         if (!mapEl) return;
+        // The list is the primary view. The map is labelled as a region that repeats the list.
+        if (!hospitalsList.id) hospitalsList.id = 'hospitals-results';
+        mapAccess = DL.mapAccess(mapEl, {
+            label: 'Map of facilities. Every facility on the map is also in the list of results.',
+            listElement: hospitalsList,
+            listId: hospitalsList.id,
+            noteId: 'hospitals-map-note'
+        });
         if (typeof L === 'undefined') {
-            // The map library did not load (offline, blocked). The list below still works.
-            mapEl.textContent = 'The map could not be loaded. The facility list below still works.';
+            // The map library did not load (offline, blocked). The list still works.
+            mapAccess.unavailable('The map could not be loaded. The facility list still has every name, address and phone number, and Directions opens the route in your maps app.');
             return;
         }
         try {
             const saved = readSavedLocation();
             const center = saved ? [saved.lat, saved.lng] : DEFAULT_CENTER;
             map = L.map('map').setView(center, saved ? 11 : 7);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             }).addTo(map);
+            DL.watchTiles(tiles, mapAccess);
             setUserMarker(saved);
         } catch (error) {
             map = null;
             if (R) R.logError('hospitals map init', error);
-            mapEl.textContent = 'The map could not be shown. The facility list below still works.';
+            mapAccess.unavailable('The map could not be shown. The facility list still has every name, address and phone number.');
         }
     }
 
@@ -181,12 +194,15 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!map) return;
         markers.forEach(marker => map.removeLayer(marker));
         markers = [];
+        Object.keys(markerById).forEach(id => { delete markerById[id]; });
         list.forEach(f => {
-            if (!U.isValidCoord(f.lat, f.lng)) return;
-            const marker = L.marker([f.lat, f.lng])
+            const model = DL.describeItem(f);
+            if (!model.onMap) return; // still in the list, flagged "Not shown on the map"
+            const marker = L.marker([model.lat, model.lng], DL.markerOptions(f.name))
                 .addTo(map)
-                .bindPopup('<b>' + U.escapeHtml(f.name) + '</b><br>' + U.escapeHtml(f.district));
+                .bindPopup(DL.popupHtml(model));
             markers.push(marker);
+            markerById[f.id] = marker;
         });
         if (markers.length > 0) {
             map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2));
@@ -220,8 +236,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function cardHtml(f) {
         const notAvailable = '<span class="not-available">Not available</span>';
-        const phoneHref = f.phone ? String(f.phone).replace(/[^\d+]/g, '') : '';
-        const hasCoords = U.isValidCoord(f.lat, f.lng);
+        const model = DL.describeItem(f);
         const services = f.services.length
             ? f.services.map(s => '<span class="service-tag">' + U.escapeHtml(s) + '</span>').join('')
             : notAvailable;
@@ -246,13 +261,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 '<p class="hospital-detail"><strong>Phone:</strong> ' + (f.phone ? U.escapeHtml(f.phone) : notAvailable) + '</p>' +
                 '<p class="hospital-detail"><strong>Hours:</strong> ' + (f.hours ? U.escapeHtml(f.hours) : notAvailable) + '</p>' +
                 '<div class="hospital-services">' + services + '</div>' +
+                DL.noMapNote(model) +
                 '<div class="hospital-actions">' +
-                    (hasCoords
-                        ? '<button type="button" class="btn-directions" data-lat="' + f.lat + '" data-lng="' + f.lng + '" aria-label="Directions to ' + U.escapeHtml(f.name) + '"><i class="fas fa-directions" aria-hidden="true"></i> Directions</button>'
-                        : '') +
-                    (phoneHref
-                        ? '<a class="btn-call" href="tel:' + U.escapeHtml(phoneHref) + '" aria-label="Call ' + U.escapeHtml(f.name) + '"><i class="fas fa-phone" aria-hidden="true"></i> Call</a>'
-                        : '') +
+                    DL.actionsHtml(model, { mapActive: Boolean(map) }) +
                     '<button type="button" class="btn-save" data-id="' + U.escapeHtml(String(f.id)) + '" aria-pressed="false" aria-label="Save ' + U.escapeHtml(f.name) + ' for offline use">Save</button>' +
                     '<button type="button" class="btn-correct" data-id="' + U.escapeHtml(String(f.id)) + '" aria-label="Suggest a correction for ' + U.escapeHtml(f.name) + '">Suggest a correction</button>' +
                 '</div>' +
@@ -262,20 +273,14 @@ document.addEventListener('DOMContentLoaded', function() {
     function render(list, note) {
         hospitalsList.innerHTML = '';
         if (list.length === 0) {
-            const p = document.createElement('p');
-            p.className = 'no-results';
-            p.textContent = 'No facilities found matching your criteria. Try clearing a filter or searching for something else.';
-            hospitalsList.appendChild(p);
-            setStatus('No facilities found.');
+            // Records exist, the search or filters leave none: not an error and not an empty directory.
+            DS.show(hospitalsList, 'no-match', { kind: 'hospitals' });
+            setStatus(DS.statusText('no-match', { kind: 'hospitals' }));
             updateMapMarkers([]);
             return;
         }
-        list.forEach(f => {
-            const card = document.createElement('div');
-            card.className = 'hospital-card';
-            card.innerHTML = cardHtml(f);
-            hospitalsList.appendChild(card);
-        });
+        const count0 = list.length + (list.length === 1 ? ' facility' : ' facilities');
+        DL.renderList(hospitalsList, list, { label: count0 + ' found', itemClass: 'hospital-card', renderItem: cardHtml });
         const count = list.length + (list.length === 1 ? ' facility found.' : ' facilities found.');
         setStatus(note ? count + ' ' + note : count);
         updateSaveButtons();
@@ -339,36 +344,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }, { timeout: 10000, maximumAge: 300000 });
     }
 
-    function showLoading(message) {
-        const text = message || 'Loading facilities...';
-        if (R) R.renderState(hospitalsList, { state: 'loading', message: text });
-        else hospitalsList.innerHTML = '<p class="loading-state">' + text + '</p>';
-        setStatus(text);
-    }
-
-    // `error` is whatever failed: a fetch/HTTP failure, or bad data. It decides the wording
-    // (offline / timeout / server) and whether a retry makes sense.
-    function showError(error) {
-        const info = R ? R.classify(error) : null;
-        if (R) {
-            R.renderState(hospitalsList, {
-                state: 'error',
-                error: info,
-                // Facility data is used when people need care, so always say what to do if it is urgent.
-                emergency: true
-            }, loadFacilities);
-        } else {
-            hospitalsList.innerHTML = '<div class="error-state" role="alert"><p>The facility list could not be loaded. Check your connection and try again.</p></div>';
-            const retry = document.createElement('button');
-            retry.type = 'button';
-            retry.className = 'btn-filter';
-            retry.textContent = 'Retry';
-            retry.addEventListener('click', loadFacilities);
-            hospitalsList.firstChild.appendChild(retry);
-        }
-        setStatus(info ? info.title + '. ' + info.message : 'The facility list could not be loaded.');
-    }
-
     // Plain fetch that reports HTTP failures with a status, so they can be told apart.
     function fetchFacilities() {
         const timeoutMs = 10000;
@@ -398,41 +373,67 @@ document.addEventListener('DOMContentLoaded', function() {
             .finally(() => { if (timer) clearTimeout(timer); });
     }
 
-    function loadFacilities() {
-        showLoading();
+    // Reads and checks the facility file. Throws for anything that is not a usable list, so the
+    // loader can tell "could not load" (error) from "loaded, nothing in it" (empty).
+    function readFacilities() {
         // Reading a static file is safe to repeat, so transient failures are retried quietly first.
         const load = R
             ? R.retry(fetchFacilities, {
                 method: 'GET',
-                onRetry: (info) => showLoading('Still trying to load facilities (attempt ' + (info.attempt + 1) + ')...')
+                onRetry: (info) => setStatus('Still trying to load facilities (attempt ' + (info.attempt + 1) + ')...')
             })
             : fetchFacilities();
-        load
-            .then(data => {
-                // Records that break the data contract are left out instead of breaking the page.
-                const checked = window.FacilitySchema ? window.FacilitySchema.validateDataset(data) : null;
-                if (checked && !checked.ok) throw new Error('Facility data is not usable: ' + checked.problems.join('; '));
-                if (checked && checked.quarantined.length > 0) {
-                    console.warn('Skipped ' + checked.quarantined.length + ' facility record(s) that break the data contract:',
-                        checked.quarantined.map(q => (q.id || '#' + q.index) + ' (' + q.errors.join(', ') + ')'));
-                }
-                facilities = U.normalizeFacilities(checked ? checked.accepted : data);
-                reviewPolicy = U.getReviewPolicy(data);
-                populateFilters();
-                applyFilters();
-                // The correction form (facility-corrections-ui.js) fills its list from this.
-                document.dispatchEvent(new CustomEvent('relief:facilities-loaded', { detail: { facilities: facilities } }));
-            })
-            .catch(error => {
-                if (R) R.logError('hospitals load', error, { url: R.safeUrl(DATA_URL) });
-                showError(error);
-            });
+        return load.then(data => {
+            // Records that break the data contract are left out instead of breaking the page.
+            const checked = window.FacilitySchema ? window.FacilitySchema.validateDataset(data) : null;
+            if (checked && !checked.ok) throw Object.assign(new Error('Facility data is not usable: ' + checked.problems.join('; ')), { code: 'backend-unavailable', reason: 'bad-answer' });
+            if (checked && checked.quarantined.length > 0) {
+                console.warn('Skipped ' + checked.quarantined.length + ' facility record(s) that break the data contract:',
+                    checked.quarantined.map(q => (q.id || '#' + q.index) + ' (' + q.errors.join(', ') + ')'));
+            }
+            // Every record broken is a data problem, not an empty directory.
+            if (checked && checked.accepted.length === 0 && checked.quarantined.length > 0) {
+                throw Object.assign(new Error('No facility record is usable'), { code: 'backend-unavailable', reason: 'bad-answer' });
+            }
+            reviewPolicy = U.getReviewPolicy(data);
+            return U.normalizeFacilities(checked ? checked.accepted : data);
+        });
+    }
+
+    const loader = DS.createLoader({
+        container: hospitalsList,
+        statusEl,
+        kind: 'hospitals',
+        resilience: R,
+        source: readFacilities,
+        isRecord: f => Boolean(f && f.name),
+        onReady: items => {
+            facilities = items;
+            populateFilters();
+            applyFilters();
+            // The correction form (facility-corrections-ui.js) fills its list from this.
+            document.dispatchEvent(new CustomEvent('relief:facilities-loaded', { detail: { facilities: facilities } }));
+        },
+        onError: error => {
+            if (R) R.logError('hospitals load', error, { url: R.safeUrl(DATA_URL) });
+        }
+    });
+
+    function loadFacilities() {
+        return loader.run();
     }
 
     hospitalsList.addEventListener('click', function(e) {
         const saveBtn = e.target.closest('.btn-save');
         if (saveBtn) {
             toggleSaved(saveBtn.getAttribute('data-id'));
+            return;
+        }
+        const showBtn = e.target.closest('.btn-show-on-map');
+        if (showBtn) {
+            const id = showBtn.getAttribute('data-id');
+            const facility = facilities.find(f => f.id === id);
+            DL.showOnMap(map, markerById[id], facility ? facility.name : 'this facility', setStatus);
             return;
         }
         const btn = e.target.closest('.btn-directions');

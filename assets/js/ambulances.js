@@ -1,6 +1,9 @@
 document.addEventListener('DOMContentLoaded', function() {
-    // Mock ambulance services data
-    const ambulanceServices = [
+    const DS = window.DirectoryStates;
+
+    // Sample listings for demonstration. They are not real ambulance services (see the notice on the page).
+    // A real source can be registered with window.ReliefDirectorySources.ambulances (directory-states.js).
+    const SAMPLE_AMBULANCES = [
         {
             id: 1,
             name: "City Emergency Medical Services",
@@ -43,7 +46,12 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     ];
 
+    let ambulanceServices = [];
+
     // DOM elements
+    const statusEl = document.getElementById('directory-status');
+    const demoNote = document.getElementById('demo-note');
+    if (demoNote && DS) demoNote.textContent = DS.demoNotice('ambulances');
     const ambulanceList = document.querySelector('.ambulance-list');
     const call911Button = document.querySelector('.btn-call-911');
     const requestButton = document.querySelector('.btn-request');
@@ -61,6 +69,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function setUserMarker(location) {
+        if (!map) return;
         if (userMarker) {
             map.removeLayer(userMarker);
             userMarker = null;
@@ -83,20 +92,39 @@ document.addEventListener('DOMContentLoaded', function() {
         if (location) map.setView(location, 13);
     });
 
+    // Without the shared list helper the page still shows names, addresses and phone links.
+    const DL = window.DirectoryList;
+    let mapAccess = null;
+    const markerById = {};
+
     // The map library comes from a CDN. When it did not load (offline, blocked, slow) the rest of the page
     // still works, so say that the map is missing instead of leaving an empty box.
     function showMapUnavailable(mapElement) {
+        const message = 'The map could not be loaded, so it is not shown. The ambulance list still has every name, address and phone number, and Directions opens the route in your maps app.';
+        if (mapAccess) {
+            mapAccess.unavailable(message);
+            return;
+        }
         mapElement.hidden = true;
         const note = document.createElement('p');
         note.className = 'map-unavailable';
         note.setAttribute('role', 'status');
-        note.textContent = 'The map could not be loaded, so it is not shown. The ambulance list above still works, and Directions opens the route in your maps app.';
+        note.textContent = message;
         mapElement.parentNode.insertBefore(note, mapElement);
     }
 
     function initMap() {
         const mapElement = document.getElementById('map');
         if (!mapElement) return;
+        if (DL) {
+            if (!ambulanceList.id) ambulanceList.id = 'ambulance-results';
+            mapAccess = DL.mapAccess(mapElement, {
+                label: 'Map of ambulance services. Every service on the map is also in the list.',
+                listElement: ambulanceList,
+                listId: ambulanceList.id,
+                noteId: 'ambulances-map-note'
+            });
+        }
         if (typeof L === 'undefined') {
             showMapUnavailable(mapElement);
             return;
@@ -108,24 +136,29 @@ document.addEventListener('DOMContentLoaded', function() {
 
         map = L.map('map').setView(center, userLocation ? 13 : 7);
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         }).addTo(map);
+        if (mapAccess) DL.watchTiles(tiles, mapAccess);
 
         // Add marker for user's location if available
         setUserMarker(userLocation);
 
-        // Add ambulance markers
+        // The ambulance markers are added once the list has loaded.
         updateMapMarkers(ambulanceServices);
     }
 
     function updateMapMarkers(ambulancesToShow) {
+        if (!map) return;
         // Clear existing markers
         markers.forEach(marker => map.removeLayer(marker));
         markers = [];
+        Object.keys(markerById).forEach(id => { delete markerById[id]; });
 
-        // Add new markers with ambulance icons
+        // Add new markers with ambulance icons, only for services with a valid position
         ambulancesToShow.forEach(ambulance => {
+            const model = describe(ambulance);
+            if (!model.onMap) return;
             const ambulanceIcon = L.icon({
                 iconUrl: '../assets/images/ambulance-marker.png',
                 iconSize: [32, 32],
@@ -133,63 +166,87 @@ document.addEventListener('DOMContentLoaded', function() {
                 popupAnchor: [0, -32]
             });
 
-            const marker = L.marker([ambulance.lat, ambulance.lng], { icon: ambulanceIcon })
+            const options = DL ? DL.markerOptions(ambulance.name) : {};
+            options.icon = ambulanceIcon;
+            const marker = L.marker([model.lat, model.lng], options)
                 .addTo(map)
-                .bindPopup(`<b>${ambulance.name}</b><br>${ambulance.location}<br>Phone: ${ambulance.phone}`);
+                .bindPopup(DL ? DL.popupHtml(model) : esc(ambulance.name));
 
             markers.push(marker);
+            markerById[ambulance.id] = marker;
         });
 
         // Adjust map view to show all markers if there are any
-        if (ambulancesToShow.length > 0) {
+        if (markers.length > 0) {
             const markerGroup = L.featureGroup(markers);
             map.fitBounds(markerGroup.getBounds().pad(0.2));
         }
     }
 
+    function esc(value) {
+        return DS ? DS.escapeHtml(value) : String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function describe(ambulance) {
+        return DL ? DL.describeItem(ambulance, { address: ['location'] }) : {
+            id: String(ambulance.id), name: ambulance.name, address: ambulance.location, phone: ambulance.phone,
+            telHref: ambulance.phone ? 'tel:' + String(ambulance.phone).replace(/[^\d+]/g, '') : null, onMap: false
+        };
+    }
+
+    function announce(message) {
+        if (statusEl) statusEl.textContent = message;
+    }
+
+    // One list item per service: name, address, phone, response time and actions with their own names.
+    function itemHtml(ambulance) {
+        const model = describe(ambulance);
+        const actions = DL
+            ? DL.actionsHtml(model, { mapActive: Boolean(map) })
+            : (model.telHref ? '<a class="btn-call" href="' + esc(model.telHref) + '" aria-label="Call ' + esc(model.name) + '">Call</a>' : '');
+        return `
+                <div class="ambulance-info">
+                    <h4>${esc(ambulance.name)}</h4>
+                    <p><i class="fas fa-map-marker-alt" aria-hidden="true"></i> <span class="sr-only">Address: </span>${esc(ambulance.location)}</p>
+                    <p><i class="fas fa-phone" aria-hidden="true"></i> <span class="sr-only">Phone: </span>${esc(ambulance.phone)}</p>
+                    <p><i class="fas fa-clock" aria-hidden="true"></i> Response time (sample figure, not confirmed): ${esc(ambulance.responseTime)}</p>
+                    ${DL ? DL.noMapNote(model) : ''}
+                </div>
+                <div class="ambulance-actions">${actions}</div>
+            `;
+    }
+
     // Display ambulance services
     function displayAmbulanceServices() {
-        ambulanceList.innerHTML = '';
-
-        ambulanceServices.forEach(ambulance => {
-            const ambulanceItem = document.createElement('div');
-            ambulanceItem.className = 'ambulance-item';
-            ambulanceItem.innerHTML = `
-                <div class="ambulance-info">
-                    <h4>${ambulance.name}</h4>
-                    <p><i class="fas fa-map-marker-alt"></i> ${ambulance.location}</p>
-                    <p><i class="fas fa-phone"></i> ${ambulance.phone}</p>
-                    <p><i class="fas fa-clock"></i> Avg. response time: ${ambulance.responseTime}</p>
-                </div>
-                <div class="ambulance-actions">
-                    <button class="btn-call" data-phone="${ambulance.phone}">
-                        <i class="fas fa-phone"></i> Call
-                    </button>
-                    <button class="btn-directions" data-lat="${ambulance.lat}" data-lng="${ambulance.lng}">
-                        <i class="fas fa-directions"></i> Directions
-                    </button>
-                </div>
-            `;
-            ambulanceList.appendChild(ambulanceItem);
-        });
-
-        // Add event listeners to call buttons
-        document.querySelectorAll('.btn-call').forEach(button => {
-            button.addEventListener('click', function() {
-                const phone = this.getAttribute('data-phone');
-                window.open(`tel:${phone}`);
+        if (statusEl) statusEl.textContent = ambulanceServices.length + (ambulanceServices.length === 1 ? ' ambulance service listed.' : ' ambulance services listed.');
+        if (DL) {
+            DL.renderList(ambulanceList, ambulanceServices, {
+                label: ambulanceServices.length + ' ambulance services (sample listings)',
+                itemClass: 'ambulance-item',
+                renderItem: itemHtml
             });
-        });
-
-        // Add event listeners to directions buttons
-        document.querySelectorAll('.btn-directions').forEach(button => {
-            button.addEventListener('click', function() {
-                const lat = this.getAttribute('data-lat');
-                const lng = this.getAttribute('data-lng');
-                window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`);
-            });
-        });
+        } else {
+            ambulanceList.innerHTML = '<ul class="results-list">' + ambulanceServices.map(a => '<li class="ambulance-item">' + itemHtml(a) + '</li>').join('') + '</ul>';
+        }
     }
+
+    // One listener for the buttons in the list (the list is rebuilt when it loads).
+    ambulanceList.addEventListener('click', function(e) {
+        const target = e.target;
+        const closest = (selector) => (target && typeof target.closest === 'function' ? target.closest(selector) : null);
+        const showButton = closest('.btn-show-on-map');
+        if (showButton && DL) {
+            const id = showButton.getAttribute('data-id');
+            const service = ambulanceServices.find(a => String(a.id) === id);
+            DL.showOnMap(map, markerById[id], service ? service.name : 'this service', announce);
+            return;
+        }
+        const directionsButton = closest('.btn-directions');
+        if (directionsButton && DL) {
+            const url = DL.directionsUrl(parseFloat(directionsButton.getAttribute('data-lat')), parseFloat(directionsButton.getAttribute('data-lng')));
+            if (url) window.open(url, '_blank', 'noopener');
+        }
+    });
 
     // Emergency call button
     call911Button.addEventListener('click', function() {
@@ -202,9 +259,29 @@ document.addEventListener('DOMContentLoaded', function() {
         alert('Opening non-emergency medical transport request form');
     });
 
-    // Initialize the page
-    displayAmbulanceServices();
-    initMap();
+    function showAmbulances(items) {
+        ambulanceServices = items;
+        displayAmbulanceServices();
+        updateMapMarkers(items);
+    }
+
+    // The emergency buttons above work without the list, the map or any data. The list itself
+    // goes through the shared states; without that script the sample list is shown directly.
+    try { initMap(); } catch (error) { map = null; }
+    if (DS) {
+        DS.createLoader({
+            container: ambulanceList,
+            statusEl,
+            kind: 'ambulances',
+            source: DS.sourceFor('ambulances', () => SAMPLE_AMBULANCES, window),
+            isRecord: a => Boolean(a && typeof a.name === 'string' && a.name.trim()),
+            onReady: showAmbulances,
+            onError: () => updateMapMarkers([]),
+            onEmpty: () => updateMapMarkers([])
+        }).run();
+    } else {
+        showAmbulances(SAMPLE_AMBULANCES);
+    }
 });
 
 
