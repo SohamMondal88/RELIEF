@@ -90,7 +90,7 @@
       label: 'Saved facilities',
       category: 'health',
       personal: false,
-      holds: 'Name, address, phone, coordinates and save date of hospitals you pressed Save on.',
+      holds: 'Name, address or area, phone and save date of facilities you pressed Save on. It never holds your location or the facility coordinates, and it is not synced to an account.',
       retention: 'Until you remove the facility or delete your data.'
     },
     {

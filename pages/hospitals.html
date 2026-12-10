@@ -11,6 +11,7 @@
     <title data-i18n="hospitals.title">Find Hospitals | Relief</title>
     <link rel="stylesheet" href="../assets/css/hospitals.css">
     <link rel="stylesheet" href="../assets/css/location-panel.css">
+    <link rel="stylesheet" href="../assets/css/directory-ui.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" integrity="sha384-5e2ESR8Ycmos6g3gAKr1Jvwye8sW4U1u/cAKulfVJnkakCcMqhOudbtPnvJ+nbv7" crossorigin="anonymous">
     <!-- Vercel Web Analytics -->
     <script src="../assets/js/vercel-analytics.js"></script>
@@ -79,6 +80,8 @@
                     <input type="search" maxlength="100" placeholder="Search by name, area or service" aria-label="Search by name, area or service" data-i18n-attr="placeholder:hospitals.search;aria-label:hospitals.search">
                     <button type="submit" aria-label="Search" data-i18n-attr="aria-label:hospitals.search.button"><i class="fas fa-search" aria-hidden="true"></i></button>
                 </form>
+                <details class="filters-panel" id="filters-panel" open>
+                <summary class="filters-summary">Filters <span id="filters-count" class="filters-count"></span></summary>
                 <div class="filters">
                     <div class="filter-group">
                         <label for="facility-type" data-i18n="hospitals.type">Facility Type</label>
@@ -98,6 +101,19 @@
                             <option value="" data-i18n="hospitals.svc.all">All Services</option>
                         </select>
                     </div>
+                    <div class="filter-group" id="accessibility-group" hidden>
+                        <label for="accessibility">Accessibility</label>
+                        <select id="accessibility">
+                            <option value="">Any accessibility feature</option>
+                        </select>
+                    </div>
+                    <div class="filter-group" id="hours-group" hidden>
+                        <label for="hours-filter">Opening hours</label>
+                        <select id="hours-filter" aria-describedby="hours-filter-help">
+                            <option value="">Any hours</option>
+                        </select>
+                        <p class="filter-help" id="hours-filter-help">Open now uses listed hours that a reviewer has checked, read in India time. A facility with no checked hours is not treated as open or closed.</p>
+                    </div>
                     <div class="filter-group filter-checkbox">
                         <input type="checkbox" id="verified-only">
                         <label for="verified-only" data-i18n="hospitals.verified">Verified only</label>
@@ -105,11 +121,15 @@
                     <button type="button" class="btn-filter"><i class="fas fa-filter" aria-hidden="true"></i> <span data-i18n="hospitals.filter">Filter</span></button>
                     <button type="button" class="btn-filter" id="use-my-location"><i class="fas fa-location-crosshairs" aria-hidden="true"></i> <span data-i18n="hospitals.usemyloc">Use my location</span></button>
                 </div>
+                </details>
+                <div class="active-filters" id="active-filters" role="group" aria-label="Active filters" hidden></div>
             </div>
 
             <div class="saved-facilities" id="saved-facilities">
                 <h3 data-i18n="hospitals.saved.title">Saved Facilities</h3>
                 <p class="saved-note" data-i18n="hospitals.saved.note">Saved on this device. These stay available offline.</p>
+                <p class="saved-note" id="saved-sync-note"></p>
+                <p class="saved-status" id="saved-status" role="status" aria-live="polite"></p>
                 <div id="saved-facilities-list" class="saved-facilities-list"></div>
             </div>
 
@@ -271,10 +291,14 @@
     <script src="../assets/js/auth-mode.js"></script>
     <script src="../assets/js/api.js"></script>
     <script src="../assets/js/request-resilience.js"></script>
+    <script src="../assets/js/directory-states.js"></script>
+    <script src="../assets/js/directory-list.js"></script>
+    <script src="../assets/js/directory-sort.js"></script>
     <script src="../assets/js/facility-schema.js"></script>
     <script src="../assets/js/facility-utils.js"></script>
     <script src="../assets/js/facility-corrections.js"></script>
     <script src="../assets/js/facility-corrections-ui.js"></script>
+    <script src="../assets/js/saved-facilities.js"></script>
     <script src="../assets/js/location-service.js"></script>
     <script src="../assets/js/location-panel.js"></script>
     <script src="../assets/js/hospitals.js"></script>
