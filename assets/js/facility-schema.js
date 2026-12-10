@@ -29,7 +29,7 @@
   const KNOWN_TYPES = ['hospital', 'phc', 'clinic', 'pharmacy', 'diagnostic'];
 
   const REQUIRED_FIELDS = ['id', 'name', 'type', 'district'];
-  const OPTIONAL_FIELDS = ['address', 'phone', 'hours', 'services', 'lat', 'lng', 'verified', 'source', 'lastChecked'];
+  const OPTIONAL_FIELDS = ['address', 'phone', 'hours', 'services', 'accessibility', 'lat', 'lng', 'verified', 'source', 'lastChecked'];
 
   const LIMITS = {
     id: 64,
@@ -39,7 +39,8 @@
     hours: 200,
     source: 300,
     service: 80,
-    services: 40
+    services: 40,
+    accessibility: 20
   };
 
   // West Bengal and a margin. A point outside is a warning (a typo is likely), not an error.
@@ -137,6 +138,20 @@
           if (!isText(service)) errors.push('services[' + i + '] must be non-empty text');
           else if (service.length > LIMITS.service) errors.push('services[' + i + '] is too long');
           else if (hasMarkup(service)) errors.push('services[' + i + '] must not contain < or >');
+        });
+      }
+    }
+
+    // Accessibility features (for example "Wheelchair accessible entrance"). Absent means unknown, not "none".
+    if (record.accessibility !== undefined && record.accessibility !== null) {
+      if (!Array.isArray(record.accessibility)) {
+        errors.push('accessibility must be a list');
+      } else {
+        if (record.accessibility.length > LIMITS.accessibility) errors.push('accessibility has more than ' + LIMITS.accessibility + ' items');
+        record.accessibility.forEach(function (feature, i) {
+          if (!isText(feature)) errors.push('accessibility[' + i + '] must be non-empty text');
+          else if (feature.length > LIMITS.service) errors.push('accessibility[' + i + '] is too long');
+          else if (hasMarkup(feature)) errors.push('accessibility[' + i + '] must not contain < or >');
         });
       }
     }

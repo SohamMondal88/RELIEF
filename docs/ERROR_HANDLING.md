@@ -1,7 +1,7 @@
 # Error handling and retries
 
 All failed requests go through `assets/js/request-resilience.js` (`ReliefResilience`).
-`api.js` uses it for every RELIEF backend call; `hospitals.js` uses it for the facility list.
+`api.js` uses it for every RELIEF backend call; `hospitals.js` uses it for the facility list, and the four directories share their states through `directory-states.js` (see below).
 
 ## What users see
 
@@ -50,6 +50,26 @@ any extra fields. `ReliefResilience.diagnosticsText()` returns the last 20 entri
 
 `degrade(name, fn, { fallbackValue, onFallback })` keeps the page working when an extra fails. The
 hospitals page keeps the list usable if the map library does not load or throws.
+
+## Directory states (hospitals, doctors, pharmacies, ambulances)
+
+`assets/js/directory-states.js` (`DirectoryStates`) gives the four directories one pattern, drawn with
+`renderState` and styled by `assets/css/directory-ui.css`:
+
+| State | Meaning | Role | Retry |
+| --- | --- | --- | --- |
+| loading | the list is being read | `status` | no |
+| empty | the source answered and holds no records. It never means "nothing nearby" | `status` | no |
+| no-match | there are records but the search or filters leave none. Offers "Clear all filters" when filters are active | `status` | no |
+| error | the list could not be loaded or read (offline, timeout, 5xx, unreadable or wrong-shaped data, every record broken) | `alert` | "Try again" when a retry can help |
+
+* Error and empty are never mixed up: an error says "This is a problem loading the list. It does not mean there are no ...", and an empty list says it does not mean there are none nearby.
+* The empty, no-match and error states add a `tel:112` link next to the state box. It needs no sign-in and no location. The loading box contains only its message. Each page also keeps its own emergency actions (112 note, SOS, call buttons) outside the list container, so no state replaces them.
+* Pages with sample records (doctors, pharmacies, ambulances) say so in a `#demo-note` ("Sample listings for demonstration only..."), their headings end in "(sample listings)", and nothing is called live, verified or available.
+* The sample listings sit behind a source function. A real provider integration registers `window.ReliefDirectorySources.doctors` (or `pharmacies`, `ambulances`) returning a list or a promise of one. Until then the pages use their sample list.
+* `DirectoryStates.createLoader` runs the life cycle and drops the answer of an older, slower run, so a late response cannot overwrite a newer one.
+
+Tests: `tests/directory-states.test.js` (wording, markup, retry, loader) and `tests/directory-pages.test.js` (each page, each state).
 
 ## Tests
 
