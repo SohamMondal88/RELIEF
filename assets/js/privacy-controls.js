@@ -113,5 +113,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'Escape' && !yesBtn.disabled) cancelBtn.click();
     });
 
+    // Also refreshed after "Clear local data" (privacy-clear.js), which does not go through this file.
+    document.addEventListener('relief:data-deleted', renderStored);
+
     renderStored();
 });

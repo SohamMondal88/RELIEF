@@ -1,0 +1,30 @@
+/* "Clear local data on this device" control on the dashboard (Issue #81). */
+.privacy-clear {
+    margin: 0 0 22px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid #dbe7ff;
+}
+
+.privacy-clear-option {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 10px 0 12px;
+}
+
+.privacy-clear-option input {
+    margin-top: 4px;
+}
+
+#privacy-clear:focus-visible,
+#privacy-clear-status:focus-visible,
+#privacy-clear-confirm-title:focus-visible,
+.privacy-clear-option input:focus-visible {
+    outline: 3px solid #134293;
+    outline-offset: 2px;
+}
+
+#privacy-clear-confirm[hidden],
+#privacy-clear-status[hidden] {
+    display: none;
+}
