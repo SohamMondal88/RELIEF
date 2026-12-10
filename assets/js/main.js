@@ -346,10 +346,10 @@ function initializeBackToTopButton() {
         styles.textContent = `
             .back-to-top-btn {
                 position: fixed;
-                right: 1.5rem;
+                right: max(1.5rem, env(safe-area-inset-right, 0px));
                 /* The Emergency SOS button (app-enhancements.js) sits at the bottom right with a higher z-index and
                    covered this one completely, so it could not be clicked. Keep it above that button. */
-                bottom: 5.5rem;
+                bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
                 z-index: 1000;
                 width: 3rem;
                 height: 3rem;
@@ -670,8 +670,11 @@ function updateOfflineBanner() {
         banner = document.createElement('div');
         banner.id = 'relief-offline-banner';
         banner.setAttribute('role', 'status');
-        banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:10000;background:#7a4a00;color:#fff;padding:8px 12px;text-align:center;font:600 14px sans-serif';
-        document.body.appendChild(banner);
+        // In the page flow at the very top, not fixed: a fixed banner covered the header and the skip link, and
+        // on a phone (three lines of text) most of the menu button too. The offline notice is also announced
+        // (role="status"), and the emergency number stays one tap away on the Emergency SOS button.
+        banner.style.cssText = 'position:relative;z-index:10000;background:#7a4a00;color:#fff;padding:calc(8px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) 8px calc(12px + env(safe-area-inset-left,0px));text-align:center;font:600 14px/1.4 sans-serif';
+        document.body.insertBefore(banner, document.body.firstChild);
     }
     let lastSync = null;
     try {
@@ -712,6 +715,7 @@ if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         initMobileNavigation,
         getDeviceType,
+        updateOfflineBanner,
         ReliefSession
     };
 }
