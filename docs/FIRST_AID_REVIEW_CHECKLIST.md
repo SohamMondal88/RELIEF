@@ -123,4 +123,5 @@ How to fill a row once work is done:
 
 - [MEDICALLY_CAUTIOUS_GUIDANCE.md](MEDICALLY_CAUTIOUS_GUIDANCE.md): symptom checker principles, red flag list, reference table, clinical review requirements.
 - [TRANSLATING.md](TRANSLATING.md): language layer and how to add strings.
+- [PROVENANCE_METADATA.md](PROVENANCE_METADATA.md): the `provenance` record shown under each guide (source link, last-reviewed date, status) and what the page says when it is missing.
 - `tests/first-aid-review.test.js` (run with `node --test`): the register matches the articles, no page claims medical approval, emergency numbers survive translation.
