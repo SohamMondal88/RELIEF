@@ -35,6 +35,7 @@ All of it is `localStorage` for the site's origin. It stays on this device and b
 | `relief_notification_prefs_v1` | Two yes/no choices: browser notifications on or off, and whether they may show medicine names | Respects your notification choices on the dashboard | Until you delete your data | No |
 | `relief_onboarding_status` | Whether you finished or skipped the first-visit tour, and when | Does not show the tour again | Until you delete your data | No |
 | `relief_lang` | Language code (`en` or `bn`) | Remembers your language | Until you delete your data | No |
+| `relief_low_bandwidth` | The word `on` or `off`: your low-data mode choice | Lets you switch low-data mode on or off (section: `LOW_BANDWIDTH_MODE.md`). Written only when you press the switch | Until you delete your data | No |
 | `relief_last_online_sync` | A timestamp | Offline banner says when the saved copy was refreshed | Overwritten on every online page load | No |
 | `relief_formguard_contact` | Timestamps of recent contact attempts, no form content | Slows down repeated submissions (see `FORM_PROTECTION.md`) | Entries older than the limit window (1 to 10 minutes) are ignored and removed | No |
 | `relief_formguard_login` | Timestamps of recent login attempts, no form content | Slows down repeated submissions (see `FORM_PROTECTION.md`) | Entries older than the limit window (1 to 10 minutes) are ignored and removed | No |

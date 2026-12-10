@@ -3,6 +3,11 @@ function reliefPrefersReducedMotion() {
     return typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+// Low-data mode (low-bandwidth.js) skips the splash screen and its 1.8 MB animation.
+function reliefLowDataOn() {
+    return typeof document !== 'undefined' && !!document.documentElement &&
+        document.documentElement.classList.contains('relief-lowdata');
+}
 // Splash Screen
 
 const RELIEF_SESSION_STORAGE_KEY = 'relief_auth_sessions';
@@ -151,8 +156,8 @@ if (typeof document !== 'undefined') {
                 if (splashScreen.parentNode) {
                     splashScreen.parentNode.removeChild(splashScreen);
                 }
-            }, reliefPrefersReducedMotion() ? 0 : 500);
-        }, reliefPrefersReducedMotion() ? 0 : 3000);
+            }, (reliefPrefersReducedMotion() || reliefLowDataOn()) ? 0 : 500);
+        }, (reliefPrefersReducedMotion() || reliefLowDataOn()) ? 0 : 3000);
     } else if (mainContent) {
         mainContent.style.display = 'block';
     }

@@ -166,6 +166,14 @@
       retention: 'Until you delete your data.'
     },
     {
+      key: 'relief_low_bandwidth',
+      label: 'Low-data mode choice',
+      category: 'preferences',
+      personal: false,
+      holds: 'The word on or off: whether you turned low-data mode on or off. Nothing is saved until you press the switch.',
+      retention: 'Until you delete your data. Without it the mode follows your browser\'s Save-Data setting.'
+    },
+    {
       key: 'relief_last_online_sync',
       label: 'Last online visit time',
       category: 'technical',
