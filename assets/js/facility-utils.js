@@ -121,6 +121,7 @@
       phone: raw.phone || null,
       hours: raw.hours || null,
       services: Array.isArray(raw.services) ? raw.services.map(String) : [],
+      accessibility: Array.isArray(raw.accessibility) ? raw.accessibility.map(String) : [],
       lat: typeof raw.lat === 'number' ? raw.lat : null,
       lng: typeof raw.lng === 'number' ? raw.lng : null,
       reviewState: state,
@@ -245,13 +246,20 @@
   }
 
   // Filter options are built from the data so they always match real records.
-  function getFilterOptions(facilities) {
+  function getFilterOptions(facilities, opts) {
     var services = [];
-    facilities.forEach(function (f) { services = services.concat(f.services); });
+    var accessibility = [];
+    facilities.forEach(function (f) {
+      services = services.concat(f.services);
+      accessibility = accessibility.concat(f.accessibility || []);
+    });
+    // The hours choices only exist when some record can back them up (see hoursOptions).
     return {
       types: uniqueSorted(facilities.map(function (f) { return f.type; })),
       districts: uniqueSorted(facilities.map(function (f) { return f.district; })),
-      services: uniqueSorted(services)
+      services: uniqueSorted(services),
+      accessibility: uniqueSorted(accessibility),
+      hours: hoursOptions(facilities, opts)
     };
   }
 
@@ -262,6 +270,138 @@
     return q.split(/\s+/).every(function (word) { return haystack.indexOf(word) !== -1; });
   }
 
+  // ---- Opening hours (Issue #48) ------------------------------------------
+  //
+  // `hours` is free text. It is only used to say "open now" when ALL of this holds:
+  //   1. the text is in one of the small formats parseHours understands (nothing is guessed)
+  //   2. the record is currently 'verified' (source, verifier, a check date inside the window)
+  //   3. the day being asked about is listed in the text (a day that is not listed is unknown, not closed)
+  //   4. there is a usable clock. Every record is in West Bengal, so the clock is read in India
+  //      Standard Time (UTC+5:30, no daylight saving), whatever time zone the device is set to.
+  // Anything else is 'unknown'. Unknown is never shown or filtered as open or as closed.
+
+  var DIRECTORY_UTC_OFFSET_MIN = 330;
+  var DAY_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+  var HOURS_LABELS = { 'open-now': 'Open now', '24h': 'Open 24 hours', listed: 'Hours listed' };
+
+  function dayFromName(name) {
+    var key = String(name || '').slice(0, 3);
+    return Object.prototype.hasOwnProperty.call(DAY_INDEX, key) ? DAY_INDEX[key] : null;
+  }
+
+  function daysBetween(from, to) {
+    var days = [];
+    var d = from;
+    for (var i = 0; i < 7; i++) {
+      days.push(d);
+      if (d === to) return days;
+      d = (d + 1) % 7;
+    }
+    return days;
+  }
+
+  /**
+   * Reads the hours text. Understood: "Open 24 hours", "24/7", and ";"-separated parts such as
+   * "Mon-Sat 9:00-15:00; Sun closed", "Daily 08:00-20:00", "Mon-Fri 09:00-13:00; Sat 09:00-12:00"
+   * (24 hour clock, start before end). Returns { alwaysOpen, segments: [{ days, start, end, closed }] }
+   * or null when the text is anything else.
+   */
+  function parseHours(text) {
+    if (typeof text !== 'string') return null;
+    var t = text.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!t || t.length > 200) return null;
+    if (/^(open )?(24 ?(hours?|hrs?)|24\/7|24 ?x ?7|24 hours a day,? 7 days a week)$/.test(t)) {
+      return { alwaysOpen: true, segments: [] };
+    }
+    var parts = t.split(/\s*;\s*/);
+    var segments = [];
+    var days = '(daily|every day|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*(?: ?- ?(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)?)';
+    var timed = new RegExp('^' + days + ' (\\d{1,2}):(\\d{2}) ?(?:-|to) ?(\\d{1,2}):(\\d{2})$');
+    var closed = new RegExp('^' + days + ' closed$');
+    for (var i = 0; i < parts.length; i++) {
+      var m = timed.exec(parts[i]);
+      var isClosed = false;
+      if (!m) { m = closed.exec(parts[i]); isClosed = true; }
+      if (!m) return null;
+      var set;
+      if (m[1] === 'daily' || m[1] === 'every day') {
+        set = [0, 1, 2, 3, 4, 5, 6];
+      } else {
+        var ends = m[1].split(/ ?- ?/);
+        var a = dayFromName(ends[0]);
+        var b = ends.length > 1 ? dayFromName(ends[1]) : a;
+        if (a === null || b === null) return null;
+        set = daysBetween(a, b);
+      }
+      if (isClosed) {
+        segments.push({ days: set, start: 0, end: 0, closed: true });
+        continue;
+      }
+      var sh = parseInt(m[2], 10), sm = parseInt(m[3], 10), eh = parseInt(m[4], 10), em = parseInt(m[5], 10);
+      if (sh > 23 || sm > 59 || eh > 24 || em > 59 || (eh === 24 && em !== 0)) return null;
+      var start = sh * 60 + sm;
+      var end = eh * 60 + em;
+      if (start >= end) return null; // overnight or reversed ranges are not guessed
+      segments.push({ days: set, start: start, end: end, closed: false });
+    }
+    return segments.length ? { alwaysOpen: false, segments: segments } : null;
+  }
+
+  // Day of week and minutes since midnight in the directory's time zone, or null for a bad clock.
+  function localClock(now) {
+    var ms = now == null ? Date.now() : (now instanceof Date ? now.getTime() : (typeof now === 'number' ? now : Date.parse(now)));
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
+    var shifted = new Date(ms + DIRECTORY_UTC_OFFSET_MIN * 60000);
+    return { day: shifted.getUTCDay(), minutes: shifted.getUTCHours() * 60 + shifted.getUTCMinutes() };
+  }
+
+  /**
+   * { status: 'open' | 'closed' | 'unknown', reason, alwaysOpen }.
+   * opts: { now, policy }. See the rules above: only a verified, readable, listed-day record can be open or closed.
+   */
+  function openStatus(facility, opts) {
+    var o = opts || {};
+    if (!facility || typeof facility.hours !== 'string' || !facility.hours.trim()) return { status: 'unknown', reason: 'no-hours' };
+    var parsed = parseHours(facility.hours);
+    if (!parsed) return { status: 'unknown', reason: 'unreadable-hours' };
+    if (reviewStatus(facility, { now: o.now, policy: o.policy }).state !== 'verified') return { status: 'unknown', reason: 'hours-not-verified' };
+    if (parsed.alwaysOpen) return { status: 'open', reason: 'always-open', alwaysOpen: true };
+    var clock = localClock(o.now);
+    if (!clock) return { status: 'unknown', reason: 'no-clock' };
+    var today = parsed.segments.filter(function (s) { return s.days.indexOf(clock.day) !== -1; });
+    if (today.length === 0) return { status: 'unknown', reason: 'day-not-listed' };
+    var open = today.some(function (s) { return !s.closed && clock.minutes >= s.start && clock.minutes < s.end; });
+    return { status: open ? 'open' : 'closed', reason: 'listed-hours', alwaysOpen: false };
+  }
+
+  // Which hours choices have at least one record behind them (readable and verified), so no dead options are offered.
+  function hoursOptions(facilities, opts) {
+    var o = opts || {};
+    var listed = false, readable = false, always = false;
+    facilities.forEach(function (f) {
+      if (typeof f.hours === 'string' && f.hours.trim()) listed = true;
+      var parsed = parseHours(f.hours);
+      if (parsed && reviewStatus(f, { now: o.now, policy: o.policy }).state === 'verified') {
+        readable = true;
+        if (parsed.alwaysOpen) always = true;
+      }
+    });
+    var out = [];
+    if (readable) out.push('open-now');
+    if (always) out.push('24h');
+    if (listed) out.push('listed');
+    return out;
+  }
+
+  function matchesHours(f, mode, c) {
+    if (!mode) return true;
+    if (mode === 'listed') return typeof f.hours === 'string' && f.hours.trim() !== '';
+    var st = openStatus(f, { now: c.now, policy: c.policy });
+    if (mode === 'open-now') return st.status === 'open';
+    if (mode === '24h') return st.alwaysOpen === true;
+    return true;
+  }
+
   function filterFacilities(facilities, criteria) {
     var c = criteria || {};
     return facilities.filter(function (f) {
@@ -269,9 +409,40 @@
       if (c.type && f.type !== c.type) return false;
       if (c.district && f.district !== c.district) return false;
       if (c.service && f.services.indexOf(c.service) === -1) return false;
+      if (c.accessibility && (f.accessibility || []).indexOf(c.accessibility) === -1) return false;
       if (c.verifiedOnly && reviewStatus(f, { now: c.now, policy: c.policy }).state !== 'verified') return false;
-      return true;
+      return matchesHours(f, c.hours, c);
     });
+  }
+
+  /**
+   * Same as filterFacilities, plus how many records were left out of an "open now" / "24 hours"
+   * answer only because their hours are unknown (not because they are closed).
+   */
+  function filterWithSummary(facilities, criteria) {
+    var c = criteria || {};
+    var items = filterFacilities(facilities, c);
+    var unknownHours = 0;
+    if (c.hours === 'open-now' || c.hours === '24h') {
+      var others = filterFacilities(facilities, Object.assign({}, c, { hours: '' }));
+      unknownHours = others.filter(function (f) { return openStatus(f, { now: c.now, policy: c.policy }).status === 'unknown'; }).length;
+    }
+    return { items: items, unknownHours: unknownHours };
+  }
+
+  /** The filters in use, as [{ key, label }] for the chips. Search words count as a filter. */
+  function describeActiveFilters(criteria) {
+    var c = criteria || {};
+    var out = [];
+    var search = String(c.search || '').trim();
+    if (search) out.push({ key: 'search', label: 'Search: ' + search });
+    if (c.type) out.push({ key: 'type', label: 'Type: ' + (FACILITY_TYPES[c.type] || c.type) });
+    if (c.district) out.push({ key: 'district', label: 'Area: ' + c.district });
+    if (c.service) out.push({ key: 'service', label: 'Service: ' + c.service });
+    if (c.accessibility) out.push({ key: 'accessibility', label: 'Accessibility: ' + c.accessibility });
+    if (c.hours) out.push({ key: 'hours', label: 'Hours: ' + (HOURS_LABELS[c.hours] || c.hours) });
+    if (c.verifiedOnly) out.push({ key: 'verifiedOnly', label: 'Verified only' });
+    return out;
   }
 
   function withDistance(facilities, userLocation) {
@@ -335,6 +506,12 @@
     matchesSearch: matchesSearch,
     filterFacilities: filterFacilities,
     sortFacilities: sortFacilities,
+    parseHours: parseHours,
+    openStatus: openStatus,
+    hoursOptions: hoursOptions,
+    HOURS_LABELS: HOURS_LABELS,
+    filterWithSummary: filterWithSummary,
+    describeActiveFilters: describeActiveFilters,
     formatDistance: formatDistance,
     verificationLabel: verificationLabel
   };

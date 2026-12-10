@@ -76,7 +76,9 @@
         state: 'no-match', role: 'status',
         title: 'No matches',
         message: 'No ' + noun + ' found matching your criteria. ' +
-          (o.hasFilters ? 'Try removing a filter or searching for something else.' : 'Try searching for something else.'),
+          (o.hasFilters
+            ? 'Try removing a filter' + (o.activeFilters && o.activeFilters.length ? ' (' + o.activeFilters.join(', ') + ')' : '') + ' or searching for something else.'
+            : 'Try searching for something else.'),
         retry: false, emergencyLink: true, clearFilters: Boolean(o.hasFilters),
         status: 'No ' + noun + ' found.'
       };

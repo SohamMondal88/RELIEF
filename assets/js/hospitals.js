@@ -13,6 +13,13 @@ document.addEventListener('DOMContentLoaded', function() {
     const districtFilter = document.getElementById('location');
     const servicesFilter = document.getElementById('services');
     const verifiedOnly = document.getElementById('verified-only');
+    const accessibilityFilter = document.getElementById('accessibility');
+    const accessibilityGroup = document.getElementById('accessibility-group');
+    const hoursFilter = document.getElementById('hours-filter');
+    const hoursGroup = document.getElementById('hours-group');
+    const activeFiltersEl = document.getElementById('active-filters');
+    const filtersPanel = document.getElementById('filters-panel');
+    const filtersCount = document.getElementById('filters-count');
     const filterButton = document.querySelector('.btn-filter');
     const sortSelect = document.querySelector('.sort-options select');
     const statusEl = document.getElementById('directory-status');
@@ -232,6 +239,76 @@ document.addEventListener('DOMContentLoaded', function() {
         fillSelect(facilityTypeFilter, 'All Facilities', options.types, t => U.FACILITY_TYPES[t] || t);
         fillSelect(districtFilter, 'All Areas', options.districts);
         fillSelect(servicesFilter, 'All Services', options.services);
+        // These two only appear when some record has the data behind them.
+        fillSelect(accessibilityFilter, 'Any accessibility feature', options.accessibility);
+        if (accessibilityGroup) accessibilityGroup.hidden = options.accessibility.length === 0;
+        fillSelect(hoursFilter, 'Any hours', options.hours, v => U.HOURS_LABELS[v] || v);
+        if (hoursGroup) hoursGroup.hidden = options.hours.length === 0;
+    }
+
+    function currentCriteria() {
+        return {
+            search: searchInput ? searchInput.value : '',
+            type: facilityTypeFilter ? facilityTypeFilter.value : '',
+            district: districtFilter ? districtFilter.value : '',
+            service: servicesFilter ? servicesFilter.value : '',
+            accessibility: accessibilityFilter ? accessibilityFilter.value : '',
+            hours: hoursFilter ? hoursFilter.value : '',
+            verifiedOnly: verifiedOnly ? verifiedOnly.checked : false,
+            policy: reviewPolicy
+        };
+    }
+
+    const FILTER_CONTROLS = {
+        search: () => searchInput,
+        type: () => facilityTypeFilter,
+        district: () => districtFilter,
+        service: () => servicesFilter,
+        accessibility: () => accessibilityFilter,
+        hours: () => hoursFilter,
+        verifiedOnly: () => verifiedOnly
+    };
+
+    function clearFilter(key) {
+        const control = FILTER_CONTROLS[key] && FILTER_CONTROLS[key]();
+        if (!control) return;
+        if (key === 'verifiedOnly') control.checked = false;
+        else control.value = '';
+    }
+
+    function resetFilters() {
+        Object.keys(FILTER_CONTROLS).forEach(clearFilter);
+        applyFilters();
+        if (searchInput && typeof searchInput.focus === 'function') searchInput.focus();
+    }
+
+    // The filters in use, each removable on its own, plus one button to clear them all.
+    function renderActiveFilters(active) {
+        if (filtersCount) filtersCount.textContent = active.length ? '(' + active.length + ' active)' : '';
+        if (!activeFiltersEl) return;
+        activeFiltersEl.innerHTML = '';
+        activeFiltersEl.hidden = active.length === 0;
+        if (active.length === 0) return;
+        const title = document.createElement('span');
+        title.className = 'active-filters-title';
+        title.textContent = 'Active filters:';
+        activeFiltersEl.appendChild(title);
+        active.forEach(item => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'filter-chip';
+            chip.setAttribute('data-filter', item.key);
+            chip.setAttribute('aria-label', 'Remove filter: ' + item.label);
+            chip.textContent = item.label + ' \u00d7';
+            chip.addEventListener('click', () => { clearFilter(item.key); applyFilters(); });
+            activeFiltersEl.appendChild(chip);
+        });
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.className = 'btn-filter filter-reset';
+        reset.textContent = 'Reset all filters';
+        reset.addEventListener('click', resetFilters);
+        activeFiltersEl.appendChild(reset);
     }
 
     function cardHtml(f) {
@@ -240,6 +317,14 @@ document.addEventListener('DOMContentLoaded', function() {
         const services = f.services.length
             ? f.services.map(s => '<span class="service-tag">' + U.escapeHtml(s) + '</span>').join('')
             : notAvailable;
+        const features = f.accessibility && f.accessibility.length
+            ? '<p class="hospital-detail"><strong>Accessibility:</strong> ' + f.accessibility.map(a => U.escapeHtml(a)).join(', ') + '</p>'
+            : '';
+        // Only a checked, readable listing can say open or closed. Anything else shows the text and nothing more.
+        const openState = U.openStatus(f, { policy: reviewPolicy });
+        const openBadge = openState.status === 'unknown'
+            ? ''
+            : ' <span class="open-badge open-' + openState.status + '">' + (openState.status === 'open' ? 'Open now' : 'Closed now') + ' (listed hours, India time)</span>';
         const distance = f.distanceKm != null
             ? '<p class="hospital-distance">' + U.escapeHtml(U.formatDistance(f.distanceKm)) + '</p>'
             : '';
@@ -259,7 +344,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 distance +
                 '<p class="hospital-detail"><strong>Address:</strong> ' + (f.address ? U.escapeHtml(f.address) : notAvailable) + '</p>' +
                 '<p class="hospital-detail"><strong>Phone:</strong> ' + (f.phone ? U.escapeHtml(f.phone) : notAvailable) + '</p>' +
-                '<p class="hospital-detail"><strong>Hours:</strong> ' + (f.hours ? U.escapeHtml(f.hours) : notAvailable) + '</p>' +
+                '<p class="hospital-detail"><strong>Hours:</strong> ' + (f.hours ? U.escapeHtml(f.hours) : notAvailable) + openBadge + '</p>' +
+                features +
                 '<div class="hospital-services">' + services + '</div>' +
                 DL.noMapNote(model) +
                 '<div class="hospital-actions">' +
@@ -270,12 +356,13 @@ document.addEventListener('DOMContentLoaded', function() {
             '</div>';
     }
 
-    function render(list, note) {
+    function render(list, note, active) {
         hospitalsList.innerHTML = '';
         if (list.length === 0) {
             // Records exist, the search or filters leave none: not an error and not an empty directory.
-            DS.show(hospitalsList, 'no-match', { kind: 'hospitals' });
-            setStatus(DS.statusText('no-match', { kind: 'hospitals' }));
+            const labels = (active || []).map(item => item.label);
+            DS.show(hospitalsList, 'no-match', { kind: 'hospitals', hasFilters: labels.length > 0, activeFilters: labels }, { onClearFilters: resetFilters });
+            setStatus(DS.statusText('no-match', { kind: 'hospitals' }) + (note ? ' ' + note : ''));
             updateMapMarkers([]);
             return;
         }
@@ -288,21 +375,23 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function applyFilters() {
-        const filtered = U.filterFacilities(facilities, {
-            search: searchInput ? searchInput.value : '',
-            type: facilityTypeFilter ? facilityTypeFilter.value : '',
-            district: districtFilter ? districtFilter.value : '',
-            service: servicesFilter ? servicesFilter.value : '',
-            verifiedOnly: verifiedOnly ? verifiedOnly.checked : false,
-            policy: reviewPolicy
-        });
+        if (facilities.length === 0) return; // nothing loaded yet (or the list is empty): keep the state shown
+        const criteria = currentCriteria();
+        const active = U.describeActiveFilters(criteria);
+        const summary = U.filterWithSummary(facilities, criteria);
         const sortBy = sortSelect ? sortSelect.value : 'name';
         const location = readSavedLocation();
-        const sorted = U.sortFacilities(filtered, sortBy, location);
-        const note = (sortBy === 'distance' && !location)
-            ? 'Distance sorting needs your location, so the list is sorted A to Z. Use the "Use my location" button.'
-            : '';
-        render(sorted, note);
+        const sorted = U.sortFacilities(summary.items, sortBy, location);
+        const notes = [];
+        if (sortBy === 'distance' && !location) {
+            notes.push('Distance sorting needs your location, so the list is sorted A to Z. Use the "Use my location" button.');
+        }
+        if (summary.unknownHours > 0) {
+            notes.push(summary.unknownHours + (summary.unknownHours === 1 ? ' facility was' : ' facilities were') +
+                ' left out because its opening hours are unknown or not checked. That does not mean it is closed.');
+        }
+        renderActiveFilters(active);
+        render(sorted, notes.join(' '), active);
     }
 
     function locateUser() {
@@ -454,10 +543,15 @@ document.addEventListener('DOMContentLoaded', function() {
     if (searchForm) searchForm.addEventListener('submit', e => { e.preventDefault(); applyFilters(); });
     if (searchInput) searchInput.addEventListener('input', applyFilters);
     if (filterButton) filterButton.addEventListener('click', applyFilters);
-    [facilityTypeFilter, districtFilter, servicesFilter, verifiedOnly, sortSelect].forEach(el => {
+    [facilityTypeFilter, districtFilter, servicesFilter, accessibilityFilter, hoursFilter, verifiedOnly, sortSelect].forEach(el => {
         if (el) el.addEventListener('change', applyFilters);
     });
     if (locateButton) locateButton.addEventListener('click', locateUser);
+
+    // On a small screen the filters start folded so the results are not pushed far down.
+    if (filtersPanel && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 768px)').matches) {
+        filtersPanel.removeAttribute('open');
+    }
 
     renderSavedFacilities();
     initMap();
