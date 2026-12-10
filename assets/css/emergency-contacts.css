@@ -1,0 +1,79 @@
+/* Emergency contact directory (Issue #49). Mobile first, 44px tap targets, text labels never colour only. */
+.ec-section {
+    background: #fff;
+    border: 1px solid #d9dee5;
+    border-radius: 12px;
+    padding: 16px;
+    margin: 20px 0;
+    text-align: left;
+}
+
+.ec-section h2 { margin: 0 0 8px; font-size: 1.3rem; }
+.ec-intro { margin: 0 0 12px; color: #374151; }
+.ec-label { display: block; font-weight: 600; margin-bottom: 4px; }
+
+.ec-select {
+    min-height: 44px;
+    width: 100%;
+    max-width: 360px;
+    padding: 8px 10px;
+    font-size: 1rem;
+    border: 2px solid #6b7280;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.ec-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.ec-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+
+.ec-contact {
+    border: 1px solid #d9dee5;
+    border-left: 6px solid #6b7280;
+    border-radius: 10px;
+    padding: 12px;
+    background: #fafbfc;
+}
+
+.ec-contact.ec-verified { border-left-color: #1b7f4b; }
+.ec-contact.ec-stale { border-left-color: #b45309; }
+.ec-contact.ec-unverified { border-left-style: dashed; }
+
+.ec-scope { margin: 0; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #374151; }
+.ec-service { margin: 4px 0 8px; font-size: 1.05rem; }
+
+.ec-call {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 16px;
+    background: #b42318;
+    color: #fff;
+    font-weight: 700;
+    font-size: 1.15rem;
+    border-radius: 8px;
+    text-decoration: none;
+}
+
+.ec-call:focus-visible, .ec-select:focus-visible, .ec-source a:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+
+.ec-status { margin: 10px 0 4px; }
+.ec-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; border: 1px solid currentColor; }
+.ec-badge-verified { color: #14532d; background: #dcfce7; }
+.ec-badge-stale { color: #7c2d12; background: #ffedd5; }
+.ec-badge-unverified { color: #374151; background: #f3f4f6; }
+
+.ec-source, .ec-note { margin: 4px 0 0; font-size: 0.9rem; word-break: break-word; }
+.ec-note { color: #374151; }
+
+.ec-fallback { border: 2px solid #b45309; background: #fffbeb; border-radius: 10px; padding: 12px; margin-top: 12px; }
+.ec-fallback h3 { margin: 0 0 4px; }
