@@ -281,6 +281,19 @@ document.addEventListener('DOMContentLoaded', () => {
         render();
     });
 
+    // A backup was restored (dashboard-backup-ui.js). The new data is already in storage, so read it
+    // back instead of keeping, and later saving, the old data held in memory.
+    document.addEventListener('relief:data-imported', () => {
+        dataDeleted = false;
+        reminders = R.loadReminders(localStorage);
+        history.length = 0;
+        R.loadHistory(localStorage, historyKey, sampleHistory).forEach((h) => history.push(h));
+        bannerMessages.innerHTML = '';
+        banner.hidden = true;
+        resetForm();
+        render();
+    });
+
     notifyBtn?.addEventListener('click', () => {
         NP.enableBrowserNotifications(window.Notification, localStorage).then(renderNotifyPanel, renderNotifyPanel);
     });

@@ -8,6 +8,7 @@
     <title>User Dashboard | RELIEF</title>
     <link rel="stylesheet" href="../assets/css/professional-pages.css">
     <link rel="stylesheet" href="../assets/css/dashboard.css">
+    <link rel="stylesheet" href="../assets/css/dashboard-backup.css">
     <link rel="icon" type="image/jpg" href="../assets/images/favicon.jpg">
     
     <!-- Vercel Web Analytics -->
@@ -157,6 +158,32 @@
         </article>
     </section>
 
+    <section class="card backup-card" id="dashboard-backup" aria-labelledby="backup-heading">
+        <h2 id="backup-heading">Back up or restore your dashboard data</h2>
+        <p class="muted">Save your medicine reminders and health timeline to a file on this device, or restore them from a file you saved earlier. RELIEF does not upload the file anywhere.</p>
+        <p class="backup-warning"><strong>This is a local copy of what you typed, not a verified medical record.</strong> Anyone who has the file can read your medicine names, so keep it private. A backup does not include notification choices or your browser's notification permission.</p>
+
+        <div class="backup-actions">
+            <button type="button" class="btn btn-primary" id="backup-export">Download backup file</button>
+        </div>
+        <div class="backup-restore">
+            <label for="backup-file">Restore from a backup file</label>
+            <input type="file" id="backup-file" class="backup-file-input" accept=".json,application/json" aria-describedby="backup-file-help">
+        </div>
+        <p id="backup-file-help" class="muted">Only ".json" backups made by RELIEF, up to 256 KB. The file is checked completely first. If anything in it is wrong, nothing is changed.</p>
+
+        <div id="backup-preview" class="backup-preview" role="group" aria-labelledby="backup-preview-title" hidden>
+            <h3 id="backup-preview-title" tabindex="-1">Replace your saved data with this file?</h3>
+            <ul id="backup-preview-lines"></ul>
+            <div class="backup-actions">
+                <button type="button" class="btn btn-danger" id="backup-import-yes">Yes, replace my data</button>
+                <button type="button" class="btn" id="backup-import-cancel">Cancel</button>
+            </div>
+        </div>
+
+        <div id="backup-status" class="backup-status" role="status" aria-live="polite" tabindex="-1" hidden></div>
+    </section>
+
     <section class="card privacy-card" id="privacy-data" aria-labelledby="privacy-heading">
         <h2 id="privacy-heading">Your data and account</h2>
         <p class="muted">RELIEF keeps what you enter in this browser only. Nothing here is sent to a RELIEF server. Read the <a href="./privacy-policy.html">privacy policy</a> for the full list.</p>
@@ -195,6 +222,8 @@
 <script src="../assets/js/symptoms.js"></script>
 <script src="../assets/js/assistant.js"></script>
 <script src="../assets/js/dashboard.js"></script>
+<script src="../assets/js/dashboard-backup.js"></script>
+<script src="../assets/js/dashboard-backup-ui.js"></script>
 <script src="../assets/js/privacy-data.js"></script>
 <script src="../assets/js/privacy-controls.js"></script>
 <script src="../assets/js/i18n.js"></script>

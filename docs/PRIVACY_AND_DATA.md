@@ -58,6 +58,19 @@ Other things in the browser, none of which hold personal data:
 - **Logging.** The check never logs. Its result holds counts only (kept, dropped), never names, medicines or dates.
 - **Adding a format change later.** Raise `CURRENT_VERSION`, add an entry to `MIGRATIONS` that plans the writes for the old version, and add a test in `tests/storage-schema.test.js` with a stored value from the old format.
 
+### 2.2 Back up or restore your dashboard data (Issue #82)
+
+The dashboard section **Back up or restore your dashboard data** lets you save the medicine reminders (`relief_reminders_v1`) and the health timeline (`relief_history_v1`) to a JSON file on your device and restore them later. The code is `assets/js/dashboard-backup.js` (logic, tested in `tests/dashboard-backup.test.js`) and `dashboard-backup-ui.js` (the page). Nothing is uploaded: the file is created and read in the browser.
+
+- **What it is.** A local copy of what you typed on one device. It is **not a verified medical record**, and the file says so. Anyone who has it can read your medicine names. It leaves out sign-in sessions, saved location, appointment requests, saved facilities, notification choices and the browser's notification permission, and the per-device "last notified" markers.
+- **File layout (`schemaVersion` 1).** `{ format: "relief-dashboard-backup", schemaVersion: 1, exportedAt, notice, data: { reminders: [...], history: [...] } }`. Each reminder has `id`, `medicine`, `instructions`, `time`, `startDate`, `endDate`, `status`, `scheduleMode`, `timeZone`; each timeline entry has `date`, `event`, `status`.
+- **Checks before anything is read.** Only a `.json` file of at most 256 KB (type and size come from the browser, and the length is checked again after reading).
+- **Checks on the whole file before anything is written.** The format name and version; a newer `schemaVersion` than this page knows is refused as unsupported, and a missing, zero, negative, fractional or non-number version is invalid. Both lists must exist, with at most 200 entries each. Every reminder needs a unique `id` (letters, digits, `_`, `.`, `-`, up to 64 characters), a non-empty medicine name (80 characters), a note up to 300, `HH:MM` time, real `YYYY-MM-DD` dates in order, a known status and schedule mode, and for a fixed schedule a time zone this browser knows. Text with control characters is refused. Unknown fields are dropped, never stored. **One bad entry rejects the whole file.** Error messages give the position and the reason but never repeat the file's text.
+- **Preview.** After the checks the page shows how many reminders and timeline entries the file holds and how many it will replace, and that importing **replaces** (does not merge) and cannot be undone. Nothing is written until you press **Yes, replace my data**. Cancel or Escape changes nothing.
+- **All or nothing.** The two keys are written together. If either write throws, or the browser does not store the value when it is read back, the earlier values are put back. If even that fails, the page says so rather than claiming success. A reminder whose time has already passed today is marked as done for today, so it does not fire the moment it is restored.
+- **Adding a version.** Raise `SCHEMA_VERSION`, add a reader for the new version to `READERS` (keep the old ones so old files still import), and add tests with a file of each version.
+- **Limits.** The file is not encrypted or signed, and a restored file is only checked for shape, not for medical sense. It cannot be merged with existing data.
+
 ### Kept only in the page (never saved)
 
 - **Relief Assistant chat:** answered in the browser with no network request and not saved. Reloading or pressing Clear chat removes it.
@@ -192,7 +205,7 @@ Run once per release, and after adding a form, a link or a `console` call.
 - No server exists, so server-side deletion cannot be verified end to end here.
 - Demo accounts are not secure: a salted hash in `localStorage` protects the password from casual reading, not from someone with access to the browser.
 - The dashboard has no sign-in guard. Anyone using the same browser profile sees the same dashboard.
-- No data export.
+- The dashboard backup (section 2.2) is an unencrypted local file. Keep it private.
 - Third-party hosts (section 4) are not under RELIEF's control. Self-hosting fonts, icons and Leaflet would remove most of them.
 - The contact form shows a "received" message without sending anything.
 
