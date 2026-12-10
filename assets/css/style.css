@@ -321,7 +321,7 @@ a:hover {
     left: -100px;
     width: 100px;
     height: 60px;
-    background: url('../images/ambulance-icon.gif') no-repeat center center / contain;
+    background: url('../images/ambulance-icon-sm.gif') no-repeat center center / contain;
     animation: drive 3s linear infinite;
 }
 

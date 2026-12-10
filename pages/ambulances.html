@@ -16,7 +16,7 @@
     <link rel="icon" type="image/jpg" href="../assets/images/favicon.jpg">
     
     <!-- Vercel Web Analytics -->
-    <script src="../assets/js/vercel-analytics.js"></script>
+    <script src="../assets/js/vercel-analytics.js" defer></script>
 </head>
 <body>
      <!-- Main Content -->
@@ -47,7 +47,7 @@
 
             <div class="navbar-center">
                 <div class="logo">
-                    <img src="../assets/images/logo.jpg" alt="Relief Logo">
+                    <img src="../assets/images/logo-340.jpg" alt="Relief Logo" width="170" height="170" decoding="async">
                 </div>
             </div>
 
@@ -208,8 +208,8 @@
                 </div>
 
                 <div class="footer-badges">
-                    <img src="../assets/images/hipaa-badge.webp" alt="HIPAA Compliant" width="80" height="40">
-                    <img src="../assets/images/ssl-badge.jpg" alt="SSL Secured" width="80" height="40">
+                    <img src="../assets/images/hipaa-badge.webp" alt="HIPAA Compliant" width="80" height="40" loading="lazy" decoding="async">
+                    <img src="../assets/images/ssl-badge.jpg" alt="SSL Secured" width="80" height="40" loading="lazy" decoding="async">
                 </div>
             </div>
         </div>
@@ -217,16 +217,16 @@
 
     <!-- Leaflet JS for maps -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" integrity="sha384-VzLXTJGPSyTLX6d96AxgkKvE/LRb7ECGyTxuwtpjHnVWVZs2gp5RDjeM/tgBnVdM" crossorigin="anonymous" />
-    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js" integrity="sha384-RFZC58YeKApoNsIbBxf4z6JJXmh+geBSgkCQXFyh+4tiFSJmJBt+2FbjxW7Ar16M" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js" integrity="sha384-RFZC58YeKApoNsIbBxf4z6JJXmh+geBSgkCQXFyh+4tiFSJmJBt+2FbjxW7Ar16M" crossorigin="anonymous" defer></script>
 
-    <script src="../assets/js/session-guard.js"></script>
-    <script src="../assets/js/main.js"></script>
-    <script src="../assets/js/location-service.js"></script>
-    <script src="../assets/js/location-panel.js"></script>
-    <script src="../assets/js/ambulances.js"></script>
-    <script src="../assets/js/emergency-sos.js"></script>
+    <script src="../assets/js/session-guard.js" defer></script>
+    <script src="../assets/js/main.js" defer></script>
+    <script src="../assets/js/location-service.js" defer></script>
+    <script src="../assets/js/location-panel.js" defer></script>
+    <script src="../assets/js/ambulances.js" defer></script>
+    <script src="../assets/js/emergency-sos.js" defer></script>
 
-    <script src="../assets/js/i18n.js"></script>
-    <script src="../assets/js/app-enhancements.js"></script>
+    <script src="../assets/js/i18n.js" defer></script>
+    <script src="../assets/js/app-enhancements.js" defer></script>
 </body>
 </html>

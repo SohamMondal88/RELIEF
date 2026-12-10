@@ -11,7 +11,7 @@
  * Any other page that cannot be reached shows pages/offline.html instead of the
  * browser error. That page is not a copy of the missing page, nothing is saved.
  */
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const CACHE_PREFIX = 'relief-static-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
@@ -50,6 +50,7 @@ const ASSET_PATHS = [
   'assets/locales/en.json',
   'assets/locales/bn.json',
   'assets/images/logo.jpg',
+  'assets/images/logo-340.jpg',
   'assets/images/favicon.jpg'
 ];
 
