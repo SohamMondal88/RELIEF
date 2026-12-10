@@ -8,6 +8,7 @@
     <title>User Dashboard | RELIEF</title>
     <link rel="stylesheet" href="../assets/css/professional-pages.css">
     <link rel="stylesheet" href="../assets/css/dashboard.css">
+    <link rel="stylesheet" href="../assets/css/privacy-clear.css">
     <link rel="icon" type="image/jpg" href="../assets/images/favicon.jpg">
     
     <!-- Vercel Web Analytics -->
@@ -164,6 +165,23 @@
         <h3 id="privacy-stored-heading">Stored in this browser right now</h3>
         <ul id="privacy-stored" class="privacy-stored" aria-labelledby="privacy-stored-heading"></ul>
 
+        <div class="privacy-clear" id="privacy-clear-section">
+            <h3 id="privacy-clear-heading">Clear local data on this device</h3>
+            <p>Removes what RELIEF keeps in this browser: your reminders, timeline, appointment requests, saved facilities, saved location, language and notification choices, sign-in sessions and any demo accounts. Other sites' data and any keys RELIEF does not own are left alone. This does not contact a server and does not delete an account. It cannot be undone.</p>
+            <label class="privacy-clear-option"><input type="checkbox" id="privacy-clear-caches"> <span>Also remove saved offline copies of the first aid and hospital pages (they download again when you are online)</span></label>
+            <button type="button" class="btn btn-danger" id="privacy-clear" aria-controls="privacy-clear-confirm" aria-expanded="false">Clear local data</button>
+            <div id="privacy-clear-confirm" class="privacy-confirm" role="group" aria-labelledby="privacy-clear-confirm-title" hidden>
+                <h3 id="privacy-clear-confirm-title" tabindex="-1">Clear RELIEF data from this device?</h3>
+                <p id="privacy-clear-confirm-list">Checking what is stored...</p>
+                <p>You will be signed out on this device. Nothing is deleted on any server.</p>
+                <div class="privacy-actions">
+                    <button type="button" class="btn btn-danger" id="privacy-clear-yes">Yes, clear local data</button>
+                    <button type="button" class="btn" id="privacy-clear-cancel">Cancel</button>
+                </div>
+            </div>
+            <div id="privacy-clear-status" class="privacy-status" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        </div>
+
         <button type="button" class="btn btn-danger" id="privacy-delete" aria-controls="privacy-confirm" aria-expanded="false">Delete my account and data</button>
 
         <div id="privacy-confirm" class="privacy-confirm" role="group" aria-labelledby="privacy-confirm-title" hidden>
@@ -197,6 +215,7 @@
 <script src="../assets/js/dashboard.js"></script>
 <script src="../assets/js/privacy-data.js"></script>
 <script src="../assets/js/privacy-controls.js"></script>
+<script src="../assets/js/privacy-clear.js"></script>
 <script src="../assets/js/i18n.js"></script>
 <script src="../assets/js/app-enhancements.js"></script>
 </body>

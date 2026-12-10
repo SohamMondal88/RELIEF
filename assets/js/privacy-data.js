@@ -199,6 +199,22 @@
     }
   ];
 
+  // sessionStorage keys RELIEF owns. None today (a test fails if a script starts using
+  // sessionStorage without listing its key here). Keys starting with relief_ are cleared anyway.
+  var SESSION_INVENTORY = [];
+
+  // Cache Storage caches RELIEF owns, matched by name prefix (the service worker, sw.js, adds a
+  // version suffix). They hold copies of public files only, never account or dashboard data.
+  var CACHE_INVENTORY = [
+    {
+      prefix: 'relief-static-',
+      label: 'Offline copies of the first aid, hospitals and offline pages',
+      personal: false,
+      holds: 'Public pages, scripts, styles, language files and the logo, so those pages open without a connection. No account, dashboard or typed data.',
+      retention: 'Replaced on every online visit and cleaned up when the site updates. They are not removed by default when you clear your data, because first aid guidance should keep working offline.'
+    }
+  ];
+
   function inventoryKeys() {
     return INVENTORY.map(function (item) { return item.key; });
   }
@@ -221,6 +237,26 @@
     } catch (e) {
       return null;
     }
+  }
+
+  function getDefaultSessionStorage() {
+    try {
+      return typeof sessionStorage !== 'undefined' ? sessionStorage : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getDefaultCaches() {
+    try {
+      return typeof caches !== 'undefined' ? caches : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function isReliefCacheName(name) {
+    return typeof name === 'string' && CACHE_INVENTORY.some(function (c) { return name.indexOf(c.prefix) === 0; });
   }
 
   // Lists every key in a Storage-like object. Returns null when it cannot be listed.
@@ -384,6 +420,123 @@
     return { status: status, local: local, server: server };
   }
 
+  /**
+   * Removes the RELIEF caches from Cache Storage and checks that each one is gone.
+   * Resolves { state: 'cleared' | 'nothing' | 'partial' | 'unavailable', found, removed, failed }.
+   * Never rejects. Only names that start with a CACHE_INVENTORY prefix are touched.
+   */
+  async function clearReliefCaches(cacheStorage) {
+    var store = cacheStorage === undefined ? getDefaultCaches() : cacheStorage;
+    if (!store || typeof store.keys !== 'function' || typeof store.delete !== 'function') {
+      return { state: 'unavailable', found: [], removed: [], failed: [] };
+    }
+    var names;
+    try {
+      names = (await store.keys()).filter(isReliefCacheName);
+    } catch (e) {
+      return { state: 'unavailable', found: [], removed: [], failed: [] };
+    }
+    var removed = [];
+    var failed = [];
+    for (var i = 0; i < names.length; i++) {
+      var ok = false;
+      try { ok = (await store.delete(names[i])) !== false; } catch (e) { ok = false; }
+      if (ok) removed.push(names[i]); else failed.push(names[i]);
+    }
+    var state = failed.length ? 'partial' : (names.length ? 'cleared' : 'nothing');
+    return { state: state, found: names, removed: removed, failed: failed };
+  }
+
+  /**
+   * What clearLocalData would remove right now, for display before the user confirms.
+   * Resolves { local: [{key,label,personal}], session: [...], caches: [name] }. Never rejects.
+   */
+  async function describeBrowserData(deps) {
+    var d = deps || {};
+    var session = d.sessionStorage === undefined ? getDefaultSessionStorage() : d.sessionStorage;
+    var caches = [];
+    try {
+      var store = d.caches === undefined ? getDefaultCaches() : d.caches;
+      if (store && typeof store.keys === 'function') caches = (await store.keys()).filter(isReliefCacheName);
+    } catch (e) {
+      caches = [];
+    }
+    return { local: describeStored(d.storage), session: describeStored(session === null ? null : session), caches: caches };
+  }
+
+  /**
+   * "Clear local data": removes what RELIEF stores in this browser and nothing else.
+   * deps: { storage, sessionStorage, caches, includeCaches }  (all optional; defaults are the
+   * page's own). Offline copies (Cache Storage) are removed only when includeCaches === true.
+   *
+   * Never contacts a server and never deletes an account. Never rejects.
+   * status: 'complete' | 'nothing' (nothing was stored) | 'partial' | 'failed' (localStorage unavailable)
+   */
+  async function clearLocalData(deps) {
+    var d = deps || {};
+    var local = deleteLocalData(d.storage);
+    var session = deleteLocalData(d.sessionStorage === undefined ? getDefaultSessionStorage() : d.sessionStorage);
+    var cacheResult = d.includeCaches === true
+      ? await clearReliefCaches(d.caches)
+      : { state: 'skipped', found: [], removed: [], failed: [] };
+
+    var status;
+    if (local.state === 'unavailable') status = 'failed';
+    else if (local.state === 'partial' || session.state === 'partial' || cacheResult.state === 'partial') status = 'partial';
+    else if (!local.found.length && !session.found.length && !cacheResult.found.length) status = 'nothing';
+    else status = 'complete';
+
+    return {
+      status: status,
+      local: local,
+      session: session,
+      caches: cacheResult,
+      server: { state: 'not-contacted', message: CLEAR_SERVER_MESSAGE }
+    };
+  }
+
+  var CLEAR_SERVER_MESSAGE = 'RELIEF did not contact any server and did not delete any account. This only cleared what RELIEF keeps in this browser. If you signed in through an online sign-in service, your account there still exists.';
+
+  /** Text for the page after clearLocalData: { tone, headline, lines }. */
+  function describeClearResult(result) {
+    var lines = [];
+    var headline;
+    var tone;
+    var names = function (list) { return list.map(labelFor).join(', '); };
+
+    if (result.status === 'failed') {
+      headline = 'Nothing was cleared.';
+      tone = 'error';
+      lines.push('Browser storage is not available or is blocked, so RELIEF could not remove its data from this browser. You can clear this site\'s data in your browser settings instead.');
+    } else {
+      if (result.status === 'partial') {
+        headline = 'Some local data could not be cleared.';
+        tone = 'error';
+        var failedNames = result.local.failed.concat(result.session.failed).map(labelFor)
+          .concat(result.caches.failed.map(function () { return 'offline copies'; }));
+        lines.push('Could not remove: ' + failedNames.join(', ') + '. Clear this site\'s data in your browser settings to remove it.');
+      } else if (result.status === 'nothing') {
+        headline = 'There was no local RELIEF data to clear.';
+        tone = 'success';
+      } else {
+        headline = 'Local data on this device was cleared.';
+        tone = 'success';
+      }
+      if (result.local.removed.length) lines.push('Removed from this browser: ' + names(result.local.removed) + '.');
+      if (result.session.removed.length) lines.push('Removed from this tab\'s session storage: ' + names(result.session.removed) + '.');
+      if (result.caches.removed.length) lines.push('Removed saved offline copies (' + result.caches.removed.length + '). They download again the next time you visit online.');
+      if (result.caches.state === 'skipped') lines.push('Saved offline copies of first aid and hospital pages were kept, so they still open offline.');
+      lines.push('Anything this site keeps that RELIEF does not own was left alone.');
+      lines.push('You were signed out on this device.');
+    }
+    lines.push(result.server.message);
+    lines.push('Your browser\'s notification permission is a browser setting. RELIEF cannot change it, so change it in your browser\'s site settings if you want.');
+    if (result.status !== 'failed') {
+      lines.push('Your language choice and a last-visit timestamp are written again the next time you use the site.');
+    }
+    return { tone: tone, headline: headline, lines: lines };
+  }
+
   function labelFor(key) {
     var item = findInventoryItem(key);
     return item ? item.label : key;
@@ -434,12 +587,18 @@
   return {
     KEY_PREFIX: KEY_PREFIX,
     INVENTORY: INVENTORY,
+    SESSION_INVENTORY: SESSION_INVENTORY,
+    CACHE_INVENTORY: CACHE_INVENTORY,
     inventoryKeys: inventoryKeys,
     isReliefKey: isReliefKey,
     listStorageKeys: listStorageKeys,
     findStoredKeys: findStoredKeys,
     describeStored: describeStored,
     deleteLocalData: deleteLocalData,
+    clearReliefCaches: clearReliefCaches,
+    describeBrowserData: describeBrowserData,
+    clearLocalData: clearLocalData,
+    describeClearResult: describeClearResult,
     deleteServerAccount: deleteServerAccount,
     deleteAccount: deleteAccount,
     describeResult: describeResult

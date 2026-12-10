@@ -10,6 +10,7 @@ This document describes what the RELIEF code does with data today (Issue #29). I
 - RELIEF sets **no cookies** and loads **no advertising or tracking scripts**. Its pages do load **Vercel Web Analytics** (section 4), which counts page views without cookies.
 - Some pages load fonts, icons, map code, map tiles and a few images from **third parties**. Those hosts see your IP address (section 4).
 - You can delete everything RELIEF stores in your browser from the dashboard: **Your data and account > Delete my account and data** (section 6).
+- You can clear what RELIEF stores in this browser without touching any account: **Your data and account > Clear local data** (section 6.5). It never contacts a server.
 - The real sign-in service (`ReliefAPI`, Firebase) is **not loaded by any page today**. If a deployment connects it, it stores data on a server that this repository cannot delete on its own (section 6.3).
 
 ## 2. What is stored in your browser
@@ -44,8 +45,9 @@ All of it is `localStorage` for the site's origin. It stays on this device and b
 
 Other things in the browser, none of which hold personal data:
 
-- **Cache Storage** `relief-static-<version>`: copies of the public first aid, hospitals and offline pages and the css, js, locale files and logo they need, so they open offline (`sw.js`, see [OFFLINE_AND_INSTALL.md](OFFLINE_AND_INSTALL.md)). Account, dashboard, login and cross-origin requests are never cached. Deletion leaves this cache alone on purpose, because removing it would break offline first aid and it holds nothing about you.
-- **sessionStorage, cookies, IndexedDB:** RELIEF code uses none of them. (The Firebase SDK would use IndexedDB if a deployment loads it, see 6.3.)
+- **Cache Storage** `relief-static-<version>` (`CACHE_INVENTORY` in `privacy-data.js`): copies of the public first aid, hospitals and offline pages and the css, js, locale files and logo they need, so they open offline (`sw.js`, see [OFFLINE_AND_INSTALL.md](OFFLINE_AND_INSTALL.md)). Account, dashboard, login and cross-origin requests are never cached. "Delete my account and data" leaves this cache alone on purpose, because removing it would break offline first aid and it holds nothing about you. "Clear local data" removes it only if you tick the offline copies option.
+- **sessionStorage** (`SESSION_INVENTORY` in `privacy-data.js`): RELIEF writes nothing to it today. If a script ever does, the key must be listed there or start with `relief_`, and "Clear local data" removes it.
+- **Cookies, IndexedDB:** RELIEF code uses none of them. (The Firebase SDK would use IndexedDB if a deployment loads it, see 6.3. "Clear local data" asks the sign-in service to sign you out on this device, but cannot clear the SDK's own storage.)
 
 ### 2.1 Versioning and migration of the saved data (Issue #93)
 
@@ -146,6 +148,29 @@ After deleting, the language key and the last-visit timestamp are written again 
 ### 6.4 Deletion request process (server side)
 
 For a deployment that connects a sign-in service, the operator of that deployment is responsible for server-side deletion requests and for publishing a contact for them. This repository has no operator contact of its own (the old policy page listed an address that nothing in the repository backs up, so it was removed). Until a maintainer adds one, open an issue on the [RELIEF repository](https://github.com/SohamMondal88/RELIEF/issues) without personal details and ask for a deletion process for your deployment.
+
+### 6.5 Clear local data (without deleting an account) (Issue #81)
+
+Open the dashboard, go to **Your data and account**, press **Clear local data**, read the list of what will be removed and press **Yes, clear local data**. Cancel (or Escape) changes nothing. It is a separate control from "Delete my account and data" and never calls `deleteAccount`.
+
+**What it removes**, each item read back afterwards to confirm it is gone:
+
+- Every key in the section 2 table, plus any other key that starts with `relief_`, from `localStorage`. This includes reminders, the timeline, appointment requests, saved facilities, saved location, selected doctor, language and notification choices, sign-in sessions and demo accounts.
+- Every key listed in `SESSION_INVENTORY` or starting with `relief_` from `sessionStorage` (none are written today).
+- Only if you tick the option: the `relief-static-*` caches in Cache Storage (offline copies of public pages). The box starts unticked so offline first aid keeps working.
+
+**What it keeps:** every other key on the same origin (other apps on `localhost`, a `theme` key, anything not starting with `relief_` and not in the inventory) and every cache that is not named `relief-static-*`. Tests in `tests/privacy-clear.test.js` check this.
+
+**What it does not do:**
+
+- It contacts **no server** and deletes **no account**. The result always says so. If you signed in through an online sign-in service, your account there still exists; use "Delete my account and data" for that (and read 6.3).
+- It cannot change the browser's notification permission. That is a browser setting.
+- It cannot clear data of other browsers or devices, or anything you sent elsewhere (see 6.3).
+- The sign-in service is asked to sign you out on this device (3 second limit, errors ignored). That ends the session in this browser only.
+
+**If the browser refuses:** every step catches storage errors. A key that stays (or whose removal throws) is named in the result and the rest is still cleared, with the advice to clear the site's data in the browser settings. If `localStorage` is unavailable the result says nothing was cleared. A blocked `sessionStorage` or Cache Storage does not stop the other parts.
+
+**Keeping the inventory complete:** the list lives in `INVENTORY`, `SESSION_INVENTORY` and `CACHE_INVENTORY` in `assets/js/privacy-data.js`. `tests/privacy-clear.test.js` scans every script, `sw.js` and the inline scripts of every page, and fails when a literal `localStorage` or `sessionStorage` key is not listed or a cache is opened outside the `relief-static-` prefix. (Keys another feature builds from a variable are caught by the existing `relief_` prefix rule at clear time, but the test cannot see them; list them anyway.)
 
 ## 7. Your rights
 
