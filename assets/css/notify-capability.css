@@ -1,0 +1,50 @@
+/* Notification capability badge and delivery limit on the dashboard (Issue #92).
+   The state is always written as text; colour only adds to it. */
+.notify-capability {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.notify-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border: 2px solid #5b6b86;
+    border-radius: 999px;
+    background: #fff;
+    color: #1f2d45;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.notify-badge[data-state="enabled"] {
+    border-color: #1a7f4b;
+    background: #effaf3;
+    color: #0e4d2c;
+}
+
+.notify-badge[data-state="denied"] {
+    border-color: #d92d20;
+    background: #fff1f0;
+    color: #7a1410;
+}
+
+.notify-badge[data-state="unsupported"],
+.notify-badge[data-state="not-requested"],
+.notify-badge[data-state="allowed-off"] {
+    border-color: #b7791f;
+    background: #fff8e8;
+    color: #5c3b00;
+}
+
+.notify-limit {
+    padding: 8px 10px;
+    border-left: 4px solid #b7791f;
+    background: #fff8e8;
+    color: #5c3b00;
+}
+
+.notify-limit:empty {
+    display: none;
+}

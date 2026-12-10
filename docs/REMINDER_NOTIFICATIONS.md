@@ -31,6 +31,32 @@ after the user presses the button**, never when the page loads.
 
 If the browser says no, or the prompt is dismissed, the preference is **not** switched on.
 
+## Delivery capability (Issue #92)
+
+At the top of the **Notifications** box the dashboard shows one badge with plain words, then a sentence about what it means. The badge never relies on colour alone. `getCapability()` in `notification-prefs.js` decides it from the browser permission and the user's preference:
+
+| Badge | When | What the user can do |
+| --- | --- | --- |
+| Not supported | No `Notification` in the browser, no way to ask, or the page is not on https | Nothing to ask. Reminders show on the page |
+| Not requested | The browser has not been asked (`permission` is `default`) | Press the button. That click is the only thing that asks |
+| Denied | The browser says no | RELIEF does not ask again. Allow the site in the browser settings |
+| Enabled | The browser allows it and the user turned it on in RELIEF | Turn it off. If the last attempt failed, the box says so |
+| Allowed, turned off | The browser allows it but the user has it off in RELIEF | Turn it on (no new prompt) |
+
+The page looks again when the tab gets focus or becomes visible, so a change made in the browser's site settings shows up without a reload. Looking never asks.
+
+### Delivery limits
+
+The box always shows this, in every state, because it is true in every state:
+
+> RELIEF checks your reminders only while this dashboard is open in a browser tab. If you close the tab or the browser, lock your phone, or your browser puts the tab to sleep, a reminder can be late or missed, with or without notifications. Do not rely on RELIEF alone for medicines that matter.
+
+Why: reminders are checked every 30 seconds by a timer in the dashboard page (`checkDue` in `dashboard.js`). There is no server, no push message, no periodic background sync and no service worker code for reminders. Browsers slow down or freeze timers in background tabs, and on some phones (for example Chrome on Android) a page is not allowed to create notifications directly; then the browser reports "allowed" but the attempt fails. The dashboard remembers that the last attempt failed and tells the user.
+
+What "Enabled" means is therefore "RELIEF will **try** to show a notification while the page is open". This is not a guarantee, and the page never describes it as one. A notification, if shown, is never the only copy: the banner and the list on the page are always there.
+
+`tests/notification-capability.test.js` checks every state with a fake `Notification` object, that only the button handler asks for permission, and that no script or `sw.js` contains background delivery code (`showNotification`, push, sync, notification triggers). If you add background delivery, that test fails on purpose: change `DELIVERY_LIMIT`, this section and the test together, and verify delivery on real devices first.
+
 ## Turning off
 
 "Turn off browser notifications" stops notifications immediately, even if the browser still allows

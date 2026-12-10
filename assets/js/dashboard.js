@@ -15,6 +15,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const notifyOffBtn = document.getElementById('notify-disable');
     const notifyDetails = document.getElementById('notify-details');
     const notifyDetailsWrap = document.getElementById('notify-details-wrap');
+    const notifyBadge = document.getElementById('notify-capability');
+    const notifyCapText = document.getElementById('notify-capability-text');
+    const notifyLimit = document.getElementById('notify-limit');
+    // Result of the last browser notification attempt, so the panel can say when a browser allowed them but would not show one.
+    let lastDelivery = '';
     const fields = {
         id: document.getElementById('reminder-id'),
         medicine: document.getElementById('medicine'),
@@ -210,6 +215,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!due.length) return;
 
         const result = NP.deliver(due, window.Notification, NP.loadPrefs(localStorage));
+        if (result.browser !== 'skipped') {
+            const changed = lastDelivery !== result.browser;
+            lastDelivery = result.browser;
+            if (changed) renderNotifyPanel();
+        }
         result.inApp.forEach((message) => {
             const line = document.createElement('p');
             line.textContent = message;
@@ -233,7 +243,16 @@ document.addEventListener('DOMContentLoaded', () => {
         notifyStatus.textContent = plan.message;
 
         // Offer "turn on" unless the browser cannot or will not show them.
-        notifyBtn.hidden = !(plan.state === 'off' || plan.state === 'needs-permission') || permission === 'denied';
+        // Capability: the four things the user needs to know (unsupported, not requested, denied, enabled).
+        const cap = NP.getCapability(prefs, window.Notification, { isSecureContext: window.isSecureContext, lastDelivery });
+        if (notifyBadge) {
+            notifyBadge.textContent = cap.label;
+            notifyBadge.dataset.state = cap.state;
+            notifyCapText.textContent = cap.message;
+            notifyLimit.textContent = cap.limit;
+        }
+
+        notifyBtn.hidden = !(plan.state === 'off' || plan.state === 'needs-permission') || permission === 'denied' || cap.state === 'unsupported';
         notifyBtn.textContent = plan.state === 'needs-permission' ? 'Ask my browser for permission' : 'Turn on browser notifications';
         notifyOffBtn.hidden = !(plan.state === 'active' || plan.state === 'blocked' || plan.state === 'needs-permission');
 
@@ -289,6 +308,11 @@ document.addEventListener('DOMContentLoaded', () => {
         NP.disableBrowserNotifications(window.Notification, localStorage);
         renderNotifyPanel();
     });
+
+    // The permission can be changed in the browser's own settings while this page is open. Looking again
+    // never asks the browser for anything.
+    window.addEventListener('focus', () => { if (NP && notifyStatus) renderNotifyPanel(); });
+    document.addEventListener('visibilitychange', () => { if (NP && notifyStatus && !document.hidden) renderNotifyPanel(); });
 
     notifyDetails?.addEventListener('change', () => {
         NP.setShowDetails(window.Notification, localStorage, notifyDetails.checked);

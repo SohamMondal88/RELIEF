@@ -33,7 +33,7 @@
   const DEFAULT_PREFS = Object.freeze({ browser: false, showDetails: false });
 
   /** What to tell the user before the browser asks. Shown on the page, not only after a click. */
-  const EXPLANATION = 'If you turn this on, your browser will ask for permission. RELIEF then shows a notification when a reminder is due, even if you are on another tab. ' +
+  const EXPLANATION = 'If you turn this on, your browser will ask for permission. RELIEF then shows a notification when a reminder is due, as long as RELIEF is still open in a browser tab, even if you are looking at another tab. ' +
     'Notifications can appear on a locked screen, so by default they only say a reminder is due. ' +
     'Reminders always appear on this page too, so you will not miss them if you leave this off.';
 
@@ -115,6 +115,99 @@
       message: p.showDetails
         ? 'Browser notifications are on and show medicine names. Reminders also show on this page.'
         : 'Browser notifications are on and say only that a reminder is due. Reminders also show on this page.'
+    };
+  }
+
+  // ---------- what this browser can really do ----------
+
+  /**
+   * RELIEF has no server, no push messages and no background worker for reminders. The dashboard
+   * checks the clock with a timer, so it only works while the page is open. A browser may also slow
+   * or freeze the timer of a tab that is in the background or on a locked phone. This text is shown
+   * in every state because it is true in every state. tests/notification-capability.test.js fails
+   * if code that could deliver in the background is added, so this text gets updated first.
+   */
+  const DELIVERY_LIMIT = 'RELIEF checks your reminders only while this dashboard is open in a browser tab. ' +
+    'If you close the tab or the browser, lock your phone, or your browser puts the tab to sleep, a reminder can be late or missed, with or without notifications. ' +
+    'Do not rely on RELIEF alone for medicines that matter.';
+
+  const CAPABILITY_LABELS = Object.freeze({
+    unsupported: 'Not supported',
+    'not-requested': 'Not requested',
+    denied: 'Denied',
+    enabled: 'Enabled',
+    'allowed-off': 'Allowed, turned off'
+  });
+
+  /**
+   * One answer for "what will happen when a reminder is due?", for display.
+   *
+   * state:
+   *   unsupported    this browser has no notifications, cannot ask for them, or the page is not
+   *                  on a secure (https) connection
+   *   not-requested  the browser has not been asked yet; a button click will ask
+   *   denied         the browser says no; only the browser's site settings can change that
+   *   enabled        the user turned them on in RELIEF and the browser allows them
+   *   allowed-off    the browser allows them but the user has them off in RELIEF
+   *
+   * Reminders always show on the page (inPage). guaranteed is always false: even when enabled, a
+   * notification is only attempted while the page is open (whileOpenOnly), and a browser can refuse
+   * to show it. options.lastDelivery is the result of the last attempt ('sent' | 'failed' | ...);
+   * 'failed' adds deliveryFailed and says so. options.isSecureContext === false means not https.
+   *
+   * @returns {{state: string, label: string, message: string, canRequest: boolean, inPage: true,
+   *            whileOpenOnly: true, guaranteed: false, deliveryFailed: boolean, limit: string}}
+   */
+  function getCapability(prefs, NotificationApi, options) {
+    const p = normalizePrefs(prefs);
+    const opts = options && typeof options === 'object' ? options : {};
+    let permission = getPermission(NotificationApi);
+    let reason = '';
+    if (permission !== 'unsupported' && opts.isSecureContext === false) {
+      permission = 'unsupported';
+      reason = ' Browsers only allow notifications on secure (https) pages.';
+    }
+    // A page that can only be asked by a function that is missing cannot ever be allowed.
+    if (permission === 'default' && typeof NotificationApi.requestPermission !== 'function') {
+      permission = 'unsupported';
+    }
+
+    let state;
+    let message;
+    let canRequest = false;
+    if (permission === 'unsupported') {
+      state = 'unsupported';
+      message = 'This browser cannot show notifications for RELIEF.' + reason + ' Reminders show on this page only.';
+    } else if (permission === 'denied') {
+      state = 'denied';
+      message = 'Your browser is blocking notifications for this site, so RELIEF will not ask again. Reminders show on this page only. To change it, allow notifications for this site in your browser settings.';
+    } else if (permission === 'default') {
+      state = 'not-requested';
+      canRequest = true;
+      message = 'RELIEF has not asked your browser yet. It asks only when you press the button below. Until then reminders show on this page only.';
+    } else if (p.browser) {
+      state = 'enabled';
+      message = 'Your browser allows notifications and you turned them on. A notification is tried when a reminder is due while this page is open, and it also shows on this page. This is not a guarantee: the browser can still decide not to show it.';
+    } else {
+      state = 'allowed-off';
+      message = 'Your browser allows notifications, but they are off in RELIEF. Reminders show on this page only.';
+    }
+
+    const deliveryFailed = state === 'enabled' && opts.lastDelivery === 'failed';
+    if (deliveryFailed) {
+      message += ' The last attempt failed: this browser allowed notifications but would not show one. Rely on the page itself.';
+    }
+
+    return {
+      state: state,
+      label: CAPABILITY_LABELS[state],
+      message: message,
+      canRequest: canRequest,
+      inPage: true,
+      whileOpenOnly: true,
+      guaranteed: false,
+      deliveryFailed: deliveryFailed,
+      limit: DELIVERY_LIMIT
     };
   }
 
@@ -229,6 +322,9 @@
     NOTIFICATION_TAG,
     DEFAULT_PREFS,
     EXPLANATION,
+    DELIVERY_LIMIT,
+    CAPABILITY_LABELS,
+    getCapability,
     DETAILS_WARNING,
     getPermission,
     normalizePrefs,
