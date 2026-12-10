@@ -218,7 +218,6 @@ Run once per release, and after adding a form, a link or a `console` call.
 - Demo accounts are not secure: a salted hash in `localStorage` protects the password from casual reading, not from someone with access to the browser.
 - The dashboard has no sign-in guard. Anyone using the same browser profile sees the same dashboard.
 - No data export.
-- "Clear local data" cannot clear storage that belongs to an online sign-in SDK (such as its IndexedDB), only ask it to sign out.
 - Third-party hosts (section 4) are not under RELIEF's control. Self-hosting fonts, icons and Leaflet would remove most of them.
 - The contact form shows a "received" message without sending anything.
 
