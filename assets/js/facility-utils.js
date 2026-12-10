@@ -124,6 +124,9 @@
       lat: typeof raw.lat === 'number' ? raw.lat : null,
       lng: typeof raw.lng === 'number' ? raw.lng : null,
       reviewState: state,
+      // False when the record had no usable status at all (see facility-status.js: shown as "Status unavailable").
+      statusKnown: REVIEW_STATES.indexOf(raw.reviewState) !== -1 || typeof raw.verified === 'boolean',
+      sample: raw.sample === true || raw.demo === true,
       verified: state === 'verified',
       verifiedBy: raw.verifiedBy ? String(raw.verifiedBy) : null,
       source: raw.source || null,
@@ -269,7 +272,7 @@
       if (c.type && f.type !== c.type) return false;
       if (c.district && f.district !== c.district) return false;
       if (c.service && f.services.indexOf(c.service) === -1) return false;
-      if (c.verifiedOnly && reviewStatus(f, { now: c.now, policy: c.policy }).state !== 'verified') return false;
+      if (c.verifiedOnly && (f.sample === true || reviewStatus(f, { now: c.now, policy: c.policy }).state !== 'verified')) return false;
       return true;
     });
   }

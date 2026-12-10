@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', function() {
     const U = window.FacilityUtils;
+    const S = window.FacilityStatus;
     const DATA_URL = '../assets/data/facilities.json';
     const R = typeof ReliefResilience !== 'undefined' ? ReliefResilience : null;
     const DEFAULT_CENTER = [22.9868, 87.8550]; // West Bengal, used when no location is saved
@@ -183,9 +184,10 @@ document.addEventListener('DOMContentLoaded', function() {
         markers = [];
         list.forEach(f => {
             if (!U.isValidCoord(f.lat, f.lng)) return;
-            const marker = L.marker([f.lat, f.lng])
+            const status = S.statusOf(f, { policy: reviewPolicy });
+            const marker = L.marker([f.lat, f.lng], { title: S.markerTitle(f, status), alt: S.markerTitle(f, status) })
                 .addTo(map)
-                .bindPopup('<b>' + U.escapeHtml(f.name) + '</b><br>' + U.escapeHtml(f.district));
+                .bindPopup(S.popupHtml(f, status));
             markers.push(marker);
         });
         if (markers.length > 0) {
@@ -229,15 +231,14 @@ document.addEventListener('DOMContentLoaded', function() {
             ? '<p class="hospital-distance">' + U.escapeHtml(U.formatDistance(f.distanceKm)) + '</p>'
             : '';
         // The label comes from the review state and the check date, never from a bare flag.
-        const label = U.reviewLabel(f, { policy: reviewPolicy });
-        const badgeClass = 'badge-' + (label.state === 'pending' ? 'unverified' : label.state);
-        const badgeText = label.badge;
-        const detail = label.detail;
+        // facility-status.js words it the same way here, in the map popup and in the legend (Issue #110).
+        const status = S.statusOf(f, { policy: reviewPolicy });
+        const detail = status.detail;
         return '' +
             '<div class="hospital-info">' +
                 '<h4 class="hospital-name">' + U.escapeHtml(f.name) + '</h4>' +
                 '<p class="hospital-type">' + U.escapeHtml(U.FACILITY_TYPES[f.type] || f.type || 'Not available') + '</p>' +
-                '<p><span class="verify-badge ' + badgeClass + '">' + badgeText + '</span> ' +
+                '<p>' + S.badgeHtml(status) + ' ' +
                     '<span class="verify-detail">' + U.escapeHtml(detail) + '</span></p>' +
                 '<p class="hospital-location"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> ' +
                     (f.district ? U.escapeHtml(f.district) : notAvailable) + '</p>' +
@@ -259,7 +260,16 @@ document.addEventListener('DOMContentLoaded', function() {
             '</div>';
     }
 
+    // The legend is built from the same list the cards and the map markers are built from.
+    function renderLegend(list) {
+        const box = document.getElementById('facility-status-legend');
+        if (!box) return;
+        box.innerHTML = S.legendHtml(list, { policy: reviewPolicy });
+        box.hidden = box.innerHTML === '';
+    }
+
     function render(list, note) {
+        renderLegend(list);
         hospitalsList.innerHTML = '';
         if (list.length === 0) {
             const p = document.createElement('p');

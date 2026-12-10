@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', function() {
-    // Mock ambulance services data
+    // Mock ambulance services data. Every record is an example, not a real service, so it is marked sample: true.
     const ambulanceServices = [
         {
             id: 1,
@@ -41,7 +41,28 @@ document.addEventListener('DOMContentLoaded', function() {
             lat: 40.7028,
             lng: -73.9960
         }
-    ];
+    ].map(a => Object.assign({ sample: true }, a));
+
+    // Data status labels (Issue #110). These lists are built-in example records, so they are labelled "Sample data"
+    // in the list, in the map popups and in the legend. Nothing here is shown as verified.
+    const S = window.FacilityStatus;
+    function statusBadge(record) {
+        return S ? S.badgeHtml(S.statusOf(record)) : '<span class="verify-badge badge-unavailable">Status unavailable</span>';
+    }
+    function showLegend(listEl, records) {
+        if (!S || !listEl || !listEl.parentNode) return;
+        let box = document.getElementById('facility-status-legend');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'facility-status-legend';
+            box.className = 'fs-legend';
+            box.setAttribute('role', 'region');
+            box.setAttribute('aria-label', 'What the data labels mean');
+            listEl.parentNode.insertBefore(box, listEl);
+        }
+        box.innerHTML = S.legendHtml(records);
+        box.hidden = box.innerHTML === '';
+    }
 
     // DOM elements
     const ambulanceList = document.querySelector('.ambulance-list');
@@ -135,7 +156,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const marker = L.marker([ambulance.lat, ambulance.lng], { icon: ambulanceIcon })
                 .addTo(map)
-                .bindPopup(`<b>${ambulance.name}</b><br>${ambulance.location}<br>Phone: ${ambulance.phone}`);
+                .bindPopup(`<b>${ambulance.name}</b><br>${ambulance.location}<br>Phone: ${ambulance.phone}<br>${statusBadge(ambulance)}`);
 
             markers.push(marker);
         });
@@ -150,6 +171,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Display ambulance services
     function displayAmbulanceServices() {
         ambulanceList.innerHTML = '';
+        showLegend(ambulanceList, ambulanceServices);
 
         ambulanceServices.forEach(ambulance => {
             const ambulanceItem = document.createElement('div');
@@ -157,6 +179,7 @@ document.addEventListener('DOMContentLoaded', function() {
             ambulanceItem.innerHTML = `
                 <div class="ambulance-info">
                     <h4>${ambulance.name}</h4>
+                    <p>${statusBadge(ambulance)}</p>
                     <p><i class="fas fa-map-marker-alt"></i> ${ambulance.location}</p>
                     <p><i class="fas fa-phone"></i> ${ambulance.phone}</p>
                     <p><i class="fas fa-clock"></i> Avg. response time: ${ambulance.responseTime}</p>

@@ -11,7 +11,7 @@
  * Any other page that cannot be reached shows pages/offline.html instead of the
  * browser error. That page is not a copy of the missing page, nothing is saved.
  */
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const CACHE_PREFIX = 'relief-static-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
@@ -29,6 +29,7 @@ const PAGE_PATHS = [
 const ASSET_PATHS = [
   'assets/css/firstaid.css',
   'assets/css/hospitals.css',
+  'assets/css/facility-status.css',
   'assets/css/location-panel.css',
   'assets/css/offline.css',
   'assets/js/session-guard.js',
@@ -40,6 +41,7 @@ const ASSET_PATHS = [
   'assets/js/api.js',
   'assets/js/facility-schema.js',
   'assets/js/facility-utils.js',
+  'assets/js/facility-status.js',
   'assets/js/facility-corrections.js',
   'assets/js/facility-corrections-ui.js',
   'assets/js/storage-schema.js',

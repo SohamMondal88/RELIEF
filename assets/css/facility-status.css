@@ -1,0 +1,31 @@
+/* Data status labels and legend for facility lists and maps (Issue #110).
+   Every state is also written out in words; colour and border style are only extras. */
+.verify-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    border: 1px solid currentColor;
+}
+.badge-verified { background: #d4f5e6; color: #00593f; }
+.badge-unverified { background: #fff1d6; color: #7a4a00; }
+.badge-stale { background: #ffe1d6; color: #8a2c00; }
+.badge-rejected { background: #e8e8ee; color: #3d3d4a; }
+.badge-demo { background: #e0e7ff; color: #1e2a78; border-style: dashed; }
+.badge-unavailable { background: #f3f4f6; color: #374151; border-style: dotted; }
+
+.fs-legend {
+    margin: 12px 0;
+    padding: 10px 12px;
+    border: 1px solid #d9dee5;
+    border-radius: 10px;
+    background: #fff;
+    text-align: left;
+}
+.fs-legend[hidden] { display: none; }
+.fs-legend-title { margin: 0 0 6px; font-size: 1rem; }
+.fs-legend-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fs-legend-item { font-size: 0.9rem; line-height: 1.5; }
+.fs-legend-count { font-weight: 600; margin-left: 4px; }
+.fs-legend-text { color: #374151; }
