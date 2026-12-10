@@ -8,8 +8,17 @@ const { makeElement, makeDocument, loadScripts, flush } = require('./fake-dom');
 
 const SHARED = [
   'assets/js/request-resilience.js',
-  'assets/js/directory-states.js'
+  'assets/js/directory-states.js',
+  'assets/js/directory-list.js'
 ];
+
+// A map box inside its container, like .map-container on the pages.
+function mapBox() {
+  const parent = makeElement('div');
+  const map = makeElement('div');
+  parent.appendChild(map);
+  return map;
+}
 
 function select(value) { const el = makeElement('select'); el.value = value || ''; return el; }
 function input(value) { const el = makeElement('input'); el.value = value || ''; return el; }
@@ -26,7 +35,7 @@ const LAYOUTS = {
     '#directory-status': makeElement('p'),
     '#use-my-location': makeElement('button'),
     '#saved-facilities-list': makeElement('div'),
-    '#map': makeElement('div')
+    '#map': mapBox()
   }),
   doctors: () => ({
     '.doctors-list': makeElement('div'),
@@ -45,7 +54,7 @@ const LAYOUTS = {
     '.sort-options select': select('distance'),
     '#directory-status': makeElement('p'),
     '#demo-note': makeElement('p'),
-    '#map': makeElement('div')
+    '#map': mapBox()
   }),
   ambulances: () => ({
     '.ambulance-list': makeElement('div'),
@@ -53,7 +62,7 @@ const LAYOUTS = {
     '.btn-request': makeElement('button'),
     '#directory-status': makeElement('p'),
     '#demo-note': makeElement('p'),
-    '#map': makeElement('div')
+    '#map': mapBox()
   })
 };
 
@@ -107,4 +116,9 @@ function jsonResponse(body, status) {
   });
 }
 
-module.exports = { openPage, jsonResponse, memoryStorage, makeElement };
+// The <li> elements a page drew into its list container.
+function listItems(list) {
+  return require('./fake-dom').find(list, (e) => e.tagName === 'LI');
+}
+
+module.exports = { listItems, openPage, jsonResponse, memoryStorage, makeElement };

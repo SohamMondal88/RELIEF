@@ -1,6 +1,7 @@
 document.addEventListener('DOMContentLoaded', function() {
     const DS = window.DirectoryStates;
-    if (!DS) return;
+    const DL = window.DirectoryList;
+    if (!DS || !DL) return;
 
     // Sample listings for demonstration. They are not real doctors (see the notice on the page).
     // A real source can be registered with window.ReliefDirectorySources.doctors (directory-states.js).
@@ -175,41 +176,41 @@ document.addEventListener('DOMContentLoaded', function() {
         const sortBy = sortSelect.value;
         const sortedDoctors = sortDoctors(doctorsToDisplay, sortBy);
 
-        sortedDoctors.forEach(doctor => {
-            const doctorCard = document.createElement('div');
-            doctorCard.className = 'doctor-card';
-            doctorCard.innerHTML = `
-                <div class="doctor-image" style="background-image: url('${DS.escapeHtml(doctor.image)}')"></div>
+        // This page has no map: the list is the only presentation, so it carries every name,
+        // place and action itself (see DirectoryList for the map pages).
+        const count = sortedDoctors.length + (sortedDoctors.length === 1 ? ' doctor' : ' doctors');
+        DL.renderList(doctorsList, sortedDoctors, {
+            label: count + ' (sample listings)',
+            itemClass: 'doctor-card',
+            renderItem: doctor => `
+                <div class="doctor-image" style="background-image: url('${DS.escapeHtml(doctor.image)}')" role="presentation"></div>
                 <div class="doctor-info">
                     <h4 class="doctor-name">${DS.escapeHtml(doctor.name)}</h4>
                     <p class="doctor-specialty">${DS.escapeHtml(doctor.specialty)}</p>
-                    <p class="doctor-location"><i class="fas fa-map-marker-alt"></i> ${DS.escapeHtml(doctor.location)}</p>
+                    <p class="doctor-location"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> <span class="sr-only">Location: </span>${DS.escapeHtml(doctor.location)}</p>
                     <div class="doctor-rating">
-                        <div class="stars">
+                        <div class="stars" aria-hidden="true">
                             ${'<i class="fas fa-star"></i>'.repeat(Math.floor(doctor.rating))}
                             ${doctor.rating % 1 >= 0.5 ? '<i class="fas fa-star-half-alt"></i>' : ''}
                             ${'<i class="far fa-star"></i>'.repeat(5 - Math.ceil(doctor.rating))}
                         </div>
-                        <span class="reviews">(${DS.escapeHtml(doctor.reviews)} reviews)</span>
+                        <span class="reviews">Sample rating ${DS.escapeHtml(doctor.rating)} out of 5 (${DS.escapeHtml(doctor.reviews)} sample reviews)</span>
                     </div>
                     <p class="doctor-bio">${DS.escapeHtml(doctor.bio)}</p>
                     <div class="doctor-availability">
                         <span class="availability-badge">${DS.escapeHtml(doctor.availability)}</span>
-                        <button class="btn-book" data-id="${DS.escapeHtml(doctor.id)}">Book Appointment</button>
+                        <button type="button" class="btn-book" data-id="${DS.escapeHtml(doctor.id)}" aria-label="Book appointment with ${DS.escapeHtml(doctor.name)}">Book Appointment</button>
                     </div>
                 </div>
-            `;
-            doctorsList.appendChild(doctorCard);
-        });
-
-        // Add event listeners to book buttons
-        document.querySelectorAll('.btn-book').forEach(button => {
-            button.addEventListener('click', function() {
-                const doctorId = this.getAttribute('data-id');
-                bookAppointment(doctorId);
-            });
+            `
         });
     }
+
+    // One listener for every Book button (the list is rebuilt on each search).
+    doctorsList.addEventListener('click', function(e) {
+        const button = e.target && typeof e.target.closest === 'function' ? e.target.closest('.btn-book') : null;
+        if (button) bookAppointment(button.getAttribute('data-id'));
+    });
 
     // Book appointment function
     function bookAppointment(doctorId) {

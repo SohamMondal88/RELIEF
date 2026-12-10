@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { text, find } = require('./helpers/fake-dom');
-const { openPage, jsonResponse } = require('./helpers/directory-pages');
+const { openPage, jsonResponse, listItems } = require('./helpers/directory-pages');
 const fx = require('./helpers/provider-fixtures');
 
 const FACILITIES = fx.hospitals.map((h) => {
@@ -33,13 +33,13 @@ test('hospitals: loading is shown while the file is being fetched', async () => 
   assert.strictEqual(page.els['#directory-status'].textContent, 'Loading facilities...');
   release();
   await page.flush();
-  assert.strictEqual(page.els['.hospitals-list'].children.length, FACILITIES.length);
+  assert.strictEqual(listItems(page.els['.hospitals-list']).length, FACILITIES.length);
   assert.strictEqual(stateOf(page.els['.hospitals-list']), null);
 });
 
 test('hospitals: records load and are counted, with no loading state left behind', async () => {
   const page = await openPage('hospitals', { fetch: () => jsonResponse({ facilities: FACILITIES }) });
-  assert.strictEqual(page.els['.hospitals-list'].children.length, FACILITIES.length);
+  assert.strictEqual(listItems(page.els['.hospitals-list']).length, FACILITIES.length);
   assert.strictEqual(page.els['#directory-status'].textContent, FACILITIES.length + ' facilities found.');
   assert.strictEqual(stateOf(page.els['.hospitals-list']), null);
 });
@@ -57,7 +57,7 @@ test('hospitals: a server failure is an error (alert, Try again, 112), not an em
   fail = false;
   buttonNamed(list, 'Try again').click();
   await page.flush();
-  assert.strictEqual(list.children.length, FACILITIES.length);
+  assert.strictEqual(listItems(list).length, FACILITIES.length);
 });
 
 test('hospitals: offline is reported as offline', async () => {
@@ -117,7 +117,7 @@ const SAMPLE_PAGES = [
 for (const p of SAMPLE_PAGES) {
   test(p.kind + ': the sample listing renders and the page labels it as sample data', async () => {
     const page = await openPage(p.kind);
-    assert.ok(page.els[p.list].children.length >= 4, 'sample records are listed');
+    assert.ok(listItems(page.els[p.list]).length >= 4, 'sample records are listed');
     assert.strictEqual(stateOf(page.els[p.list]), null);
     assert.match(page.els['#demo-note'].textContent, /Sample listings for demonstration only/);
     assert.match(page.els['#demo-note'].textContent, new RegExp('not real ' + p.noun));
@@ -172,6 +172,9 @@ test('doctors and pharmacies: filters that match nothing give the no-match state
 
 test('pharmacies: a missing map library does not break the list', async () => {
   const page = await openPage('pharmacies');
-  assert.ok(page.els['.pharmacies-list'].children.length >= 4);
-  assert.match(page.els['#map'].textContent, /map could not be loaded/);
+  assert.ok(listItems(page.els['.pharmacies-list']).length >= 4);
+  const note = page.els['#map'].parentNode.children.find((c) => c.className === 'map-unavailable');
+  assert.ok(note, 'a note takes the place of the map');
+  assert.match(note.textContent, /map could not be loaded/);
+  assert.strictEqual(page.els['#map'].hidden, true);
 });

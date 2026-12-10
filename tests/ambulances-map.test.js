@@ -75,7 +75,9 @@ test('without Leaflet the page script does not throw', () => {
 
 test('without Leaflet the ambulance list is still shown', () => {
   const page = run({});
-  assert.ok(page.list.children.length === 4, 'all four ambulance services are listed');
+  // Without the shared list helper the page writes the list itself, as <ul> with one <li> per service.
+  assert.match(page.list.innerHTML, /^<ul class="results-list">/);
+  assert.strictEqual((page.list.innerHTML.match(/<li class="ambulance-item">/g) || []).length, 4, 'all four ambulance services are listed');
 });
 
 test('without Leaflet the empty map box is replaced by a visible note', () => {
