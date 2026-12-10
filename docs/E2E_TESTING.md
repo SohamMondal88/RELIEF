@@ -35,6 +35,26 @@ If Playwright cannot download its browser on your machine, point `RELIEF_CHROMIU
 | `e2e/smoke.spec.js` | Smoke check of home, ambulances, hospitals, doctors, appointments and dashboard: each opens with no uncaught error, no console error and no broken file of our own. Also tests the checker itself (see "Smoke checks" below) |
 | `e2e/firstaid-offline.spec.js` | First aid search and categories, opening a guide, the page working offline after one visit (service worker), account pages not cached |
 | `e2e/network-resilience.spec.js` | Bad connections (Issue #102): outside hosts (fonts, icon font, Leaflet) that abort, answer 503 or answer empty, going offline while a page is open, a slow or failing facility list, translation file and place lookup |
+| `e2e/mobile-viewports.spec.js` | Issue #101: the same four journeys at phone (320, 390), tablet (768) and desktop (1280) widths: emergency access (SOS button and direct call, SOS dialog fits and starts on Cancel, floating SOS button on every page), directory search and filters, the three appointment steps with an error summary, and the dashboard (cards, reminder form, assistant). Each checks no sideways scrolling, usable controls and what they do |
+
+## Mobile and tablet viewports
+
+`e2e/mobile-viewports.spec.js` runs each journey in four sizes. They are `test.describe` blocks named `phone 320`, `phone 390`, `tablet 768` and `desktop 1280`, all in the one Chromium project, so no extra browser is needed.
+
+```bash
+npx playwright test e2e/mobile-viewports.spec.js                  # all four sizes
+npx playwright test e2e/mobile-viewports.spec.js -g "phone 320"   # one size
+npx playwright test e2e/mobile-viewports.spec.js -g "emergency"   # one journey, every size
+npx playwright test e2e/mobile-viewports.spec.js --headed --workers=1
+```
+
+What every test asserts:
+
+- **No blocking horizontal overflow.** `expectNoHorizontalOverflow` fails when `scrollWidth` is more than 1 px wider than the viewport and lists the elements that stick out. The language switcher (`.relief-lang-switch`) is the one named exception, because it already has a `test.fixme` in `navigation.spec.js`. If only that element overflows, the test records a `known-issue` annotation in the report instead of failing.
+- **Usable controls.** `expectUsable` needs the control to be visible, enabled, inside the viewport's width and at least 24 x 24 CSS px (WCAG 2.2 AA target size). Primary buttons and fields must also be 32 px high.
+- **Behaviour, not position.** Search narrows the list, a missed date shows a summary, Escape closes the SOS dialog and returns focus, a saved reminder is listed and counted. Nothing checks pixel coordinates, and nothing is sent: the SOS dialog is only opened and cancelled, and `tel:` links are only read.
+
+The thresholds are at the top of the file (`MIN_TARGET`, `MIN_BUTTON_HEIGHT`, `VIEWPORTS`). To add a size, add one entry to `VIEWPORTS`. This spec was written without being able to run a browser, so the first run may show real layout problems (that is what it is for) or selectors that need a small fix.
 
 ## Network helpers
 
