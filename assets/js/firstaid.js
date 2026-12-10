@@ -162,6 +162,15 @@ document.addEventListener('DOMContentLoaded', function() {
         displayGuides(filteredGuides);
     }
 
+    // Source and review information (Issue #79). A guide with no "provenance" record
+    // shows "Not reviewed", never a made-up source or date. See assets/js/provenance.js.
+    function provenanceFor(guide) {
+        if (typeof ProvenanceMeta === 'undefined') {
+            return '<p class="provenance-note">Source and review information could not be shown. Treat this guide as not reviewed.</p>';
+        }
+        return ProvenanceMeta.render(guide.provenance);
+    }
+
     // Display guides in the accordion
     function displayGuides(guidesToDisplay) {
         guidesAccordion.innerHTML = '';
@@ -181,6 +190,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 </div>
                 <div class="guide-content">
                     ${guide.content}
+                    ${provenanceFor(guide)}
                 </div>
             `;
             guidesAccordion.appendChild(guideItem);

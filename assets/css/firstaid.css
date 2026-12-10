@@ -1300,3 +1300,23 @@ a:hover {
         font-size: 0.9rem;
     }
 }
+
+/* Source and review information under each guide (Issue #79). Status is always written out in words. */
+.provenance {
+    margin-top: 16px;
+    padding: 10px 12px;
+    border: 1px solid #c8ced6;
+    border-left: 5px solid #6b7280;
+    border-radius: 8px;
+    background: #f8f9fb;
+    font-size: 0.9rem;
+    color: #1f2937;
+}
+.provenance p { margin: 2px 0; }
+.provenance-source-checked { border-left-color: #1b7f4b; }
+.provenance-clinical-review { border-left-color: #1b7f4b; border-left-width: 8px; }
+.provenance-not-reviewed { border-left-style: dashed; }
+.provenance-overdue { border-left-color: #b45309; }
+.provenance-flag { display: inline-block; padding: 1px 8px; border: 1px solid #7c2d12; border-radius: 999px; background: #ffedd5; color: #7c2d12; font-weight: 700; }
+.provenance a { color: #1d4ed8; word-break: break-word; }
+.provenance-note { color: #374151; }
