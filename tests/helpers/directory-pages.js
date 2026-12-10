@@ -73,7 +73,7 @@ const LAYOUTS = {
 };
 
 const SCRIPTS = {
-  hospitals: ['assets/js/facility-schema.js', 'assets/js/facility-utils.js', 'assets/js/hospitals.js'],
+  hospitals: ['assets/js/storage-schema.js', 'assets/js/saved-facilities.js', 'assets/js/facility-schema.js', 'assets/js/facility-utils.js', 'assets/js/hospitals.js'],
   doctors: ['assets/js/doctors.js'],
   pharmacies: ['assets/js/pharmacies.js'],
   ambulances: ['assets/js/ambulances.js']
@@ -97,6 +97,7 @@ async function openPage(kind, opts) {
   const o = opts || {};
   const els = Object.assign(LAYOUTS[kind](), o.layout || {});
   const doc = makeDocument(els);
+  const windowListeners = {};
   const globals = Object.assign({
     document: doc,
     navigator: { onLine: o.online !== false },
@@ -104,7 +105,9 @@ async function openPage(kind, opts) {
     fetch: o.fetch,
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } },
     ReliefDirectorySources: o.sources,
-    alert() {}
+    alert() {},
+    windowListeners,
+    addEventListener(type, fn) { (windowListeners[type] = windowListeners[type] || []).push(fn); }
   }, o.globals || {});
   const box = loadScripts(SHARED.concat(o.extraScripts || [], SCRIPTS[kind]), globals);
   box.ReliefResilience.configure({ sleep: () => Promise.resolve(), log: () => {} });

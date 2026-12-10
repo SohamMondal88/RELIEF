@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const DS = window.DirectoryStates;
     const DL = window.DirectoryList;
     const SORT = window.DirectorySort;
+    const SF = window.SavedFacilities;
     const DEFAULT_CENTER = [22.9868, 87.8550]; // West Bengal, used when no location is saved
 
     const hospitalsList = document.querySelector('.hospitals-list');
@@ -26,7 +27,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const statusEl = document.getElementById('directory-status');
     const locateButton = document.getElementById('use-my-location');
 
-    if (!hospitalsList || !U || !DS || !DL || !SORT) return;
+    if (!hospitalsList || !U || !DS || !DL || !SORT || !SF) return;
 
     let facilities = [];
     let reviewPolicy = U.getReviewPolicy(null);
@@ -36,60 +37,86 @@ document.addEventListener('DOMContentLoaded', function() {
     let mapAccess = null;
     let userMarker = null;
 
-    // Saved facilities live in localStorage so they work offline
-    const SAVED_KEY = 'relief_saved_facilities';
+    // Saved facilities (saved-facilities.js): kept in this browser only, so they work offline.
+    // Nothing syncs them to an account, and the page says so.
     const savedList = document.getElementById('saved-facilities-list');
+    const savedNote = document.getElementById('saved-sync-note');
+    const savedStatus = document.getElementById('saved-status');
+    let directoryLoaded = false;
 
-    function getSavedFacilities() {
-        try {
-            const parsed = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
-            return Array.isArray(parsed) ? parsed : [];
-        } catch (error) {
-            return [];
-        }
+    function browserStorage() {
+        try { return window.localStorage; } catch (error) { return null; }
+    }
+    const store = SF ? SF.create({ storage: browserStorage() }) : null;
+
+    function online() {
+        return typeof navigator === 'undefined' || navigator.onLine !== false;
     }
 
-    function setSavedFacilities(items) {
-        try {
-            localStorage.setItem(SAVED_KEY, JSON.stringify(items));
-        } catch (error) {
-            console.error('Could not save facility:', error && error.name);
-        }
+    function savedMessage(text) {
+        if (savedStatus) savedStatus.textContent = text;
+    }
+
+    function renderSyncNote() {
+        if (!savedNote || !SF) return;
+        savedNote.textContent = SF.syncInfo({ online: online(), storageAvailable: store ? store.available() : false }).message;
     }
 
     function renderSavedFacilities() {
         if (!savedList) return;
-        const items = getSavedFacilities();
+        renderSyncNote();
+        const raw = store ? store.list() : [];
+        // Only compare with the directory once it has loaded, so a failed load never flags everything as gone.
+        const items = directoryLoaded && SF ? SF.reconcile(raw, facilities) : raw;
         savedList.textContent = '';
 
         if (items.length === 0) {
             const empty = document.createElement('p');
             empty.className = 'saved-empty';
-            empty.textContent = 'No saved facilities yet. Use Save on a hospital below.';
+            empty.textContent = 'No saved facilities yet. Use Save on a facility below.';
             savedList.appendChild(empty);
             return;
         }
 
+        const ul = document.createElement('ul');
+        ul.className = 'saved-items';
+        ul.setAttribute('aria-label', items.length + (items.length === 1 ? ' saved facility' : ' saved facilities'));
         items.forEach(item => {
-            const row = document.createElement('div');
+            const row = document.createElement('li');
             row.className = 'saved-item';
+            row.setAttribute('data-id', String(item.id));
 
             const name = document.createElement('strong');
             name.textContent = item.name;
-            const location = document.createElement('div');
-            location.textContent = item.location;
+            row.appendChild(name);
+            if (item.location) {
+                const location = document.createElement('div');
+                location.textContent = item.location;
+                row.appendChild(location);
+            }
             const meta = document.createElement('div');
             meta.className = 'saved-meta';
             meta.textContent = 'Saved copy, added ' + new Date(item.savedAt).toLocaleDateString();
-
-            row.appendChild(name);
-            row.appendChild(location);
             row.appendChild(meta);
 
-            if (item.phone) {
+            if (item.status === 'unavailable') {
+                const gone = document.createElement('div');
+                gone.className = 'saved-warning';
+                gone.textContent = 'No longer in the directory. This is the copy you saved, and its details may be out of date. Call before you travel, or remove it.';
+                row.appendChild(gone);
+            } else if (item.status === 'changed') {
+                const changed = document.createElement('div');
+                changed.className = 'saved-warning';
+                changed.textContent = 'The directory now lists different details for this facility. Check the entry below. This is the copy you saved.';
+                row.appendChild(changed);
+            }
+
+            const phoneHref = DL.telHref(item.phone);
+            if (phoneHref) {
                 const call = document.createElement('a');
-                call.href = 'tel:' + item.phone;
+                call.href = phoneHref;
                 call.textContent = 'Call ' + item.phone;
+                call.setAttribute('aria-label', 'Call ' + item.name + ' on ' + item.phone);
                 row.appendChild(call);
             }
 
@@ -97,44 +124,48 @@ document.addEventListener('DOMContentLoaded', function() {
             remove.type = 'button';
             remove.className = 'btn-save is-saved';
             remove.textContent = 'Remove';
-            remove.addEventListener('click', () => toggleSaved(String(item.id)));
+            remove.setAttribute('aria-label', 'Remove ' + item.name + ' from saved facilities');
+            remove.addEventListener('click', () => toggleSaved(String(item.id), item.name));
             row.appendChild(remove);
 
-            savedList.appendChild(row);
+            ul.appendChild(row);
         });
+        savedList.appendChild(ul);
     }
 
-    function toggleSaved(id) {
-        const items = getSavedFacilities();
-        const exists = items.some(item => String(item.id) === id);
-        if (exists) {
-            setSavedFacilities(items.filter(item => String(item.id) !== id));
+    function toggleSaved(id, savedName) {
+        if (!store) return;
+        const facility = facilities.find(f => f.id === id);
+        let result;
+        if (store.isSaved(id)) {
+            result = store.remove(id);
+            savedMessage(result.ok
+                ? (savedName || (facility && facility.name) || 'The facility') + ' was removed from your saved facilities.'
+                : SF.FAILURE_MESSAGES[result.reason] || SF.FAILURE_MESSAGES.storage);
         } else {
-            const facility = facilities.find(f => f.id === id);
-            if (!facility) return;
-            items.push({
-                id: facility.id,
-                name: facility.name,
-                location: facility.address || facility.district || '',
-                phone: facility.phone,
-                lat: facility.lat,
-                lng: facility.lng,
-                savedAt: Date.now()
-            });
-            setSavedFacilities(items);
+            if (!facility) return; // a record that is not (or no longer) in the directory cannot be saved
+            result = store.save(facility);
+            if (!result.ok) savedMessage(SF.FAILURE_MESSAGES[result.reason] || SF.FAILURE_MESSAGES.storage);
+            else if (result.duplicate) savedMessage(facility.name + ' is already saved.');
+            else savedMessage(facility.name + ' was saved on this device only.' + (online() ? '' : ' You are offline, it is still saved.'));
         }
-        renderSavedFacilities();
-        updateSaveButtons();
+        refreshSavedViews();
     }
 
     function updateSaveButtons() {
-        const savedIds = new Set(getSavedFacilities().map(item => String(item.id)));
+        const savedIds = new Set((store ? store.list() : []).map(item => String(item.id)));
         document.querySelectorAll('.hospitals-list .btn-save').forEach(button => {
             const saved = savedIds.has(button.getAttribute('data-id'));
             button.classList.toggle('is-saved', saved);
             button.textContent = saved ? 'Saved' : 'Save';
             button.setAttribute('aria-pressed', saved ? 'true' : 'false');
         });
+    }
+
+    // The saved list and every Save button show the same state, so both are redrawn together.
+    function refreshSavedViews() {
+        renderSavedFacilities();
+        updateSaveButtons();
     }
 
     // The saved location comes from the shared location helper (manual entry or GPS).
@@ -360,7 +391,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 DL.noMapNote(model) +
                 '<div class="hospital-actions">' +
                     DL.actionsHtml(model, { mapActive: Boolean(map) }) +
-                    '<button type="button" class="btn-save" data-id="' + U.escapeHtml(String(f.id)) + '" aria-pressed="false" aria-label="Save ' + U.escapeHtml(f.name) + ' for offline use">Save</button>' +
+                    '<button type="button" class="btn-save" data-id="' + U.escapeHtml(String(f.id)) + '" aria-pressed="false" aria-label="Save ' + U.escapeHtml(f.name) + ' on this device">Save</button>' +
                     '<button type="button" class="btn-correct" data-id="' + U.escapeHtml(String(f.id)) + '" aria-label="Suggest a correction for ' + U.escapeHtml(f.name) + '">Suggest a correction</button>' +
                 '</div>' +
             '</div>';
@@ -509,8 +540,10 @@ document.addEventListener('DOMContentLoaded', function() {
         isRecord: f => Boolean(f && f.name),
         onReady: items => {
             facilities = items;
+            directoryLoaded = true;
             populateFilters();
             applyFilters();
+            refreshSavedViews();
             // The correction form (facility-corrections-ui.js) fills its list from this.
             document.dispatchEvent(new CustomEvent('relief:facilities-loaded', { detail: { facilities: facilities } }));
         },
@@ -564,7 +597,13 @@ document.addEventListener('DOMContentLoaded', function() {
         filtersPanel.removeAttribute('open');
     }
 
-    renderSavedFacilities();
+    // Older builds stored the facility's coordinates and could hold duplicates. Tidy once, then show the list.
+    if (store) store.tidy();
+    refreshSavedViews();
+    // The same list in another tab, or going online or offline, updates this one.
+    window.addEventListener('storage', event => { if (!event || event.key === null || event.key === SF.KEY) refreshSavedViews(); });
+    window.addEventListener('online', renderSyncNote);
+    window.addEventListener('offline', renderSyncNote);
     initMap();
     loadFacilities();
 });

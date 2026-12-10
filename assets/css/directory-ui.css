@@ -257,3 +257,34 @@
         text-align: left;
     }
 }
+
+/* Saved facilities (hospitals) */
+.saved-items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.saved-status {
+    min-height: 1.4em;
+    margin: 0 0 0.5rem;
+    font-weight: 600;
+}
+
+.saved-warning {
+    margin: 0.4rem 0;
+    padding: 0.4rem 0.6rem;
+    border-left: 4px solid #b8860b;
+    background: #fff8e1;
+    color: #4a3b00;
+    font-size: 0.9rem;
+}
+
+.btn-save {
+    min-height: 44px;
+}
+
+.btn-save:focus-visible {
+    outline: 3px solid #1a4fd6;
+    outline-offset: 2px;
+}

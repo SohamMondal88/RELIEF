@@ -182,12 +182,30 @@
     }
   }
 
+  /**
+   * Reads the saved facilities. Returns an array of valid records, or null when nothing usable
+   * is stored (missing, unreadable or not a list). Never throws. Duplicates are left for
+   * the caller (saved-facilities.js removes them).
+   */
+  function loadSavedFacilities(storage) {
+    try {
+      var raw = storage.getItem('relief_saved_facilities');
+      if (raw === null || raw === undefined) return null;
+      var parsed = parse(raw);
+      if (!parsed.ok || !Array.isArray(parsed.value)) return null;
+      return parsed.value.filter(RECORDS.savedFacility);
+    } catch (e) {
+      return null;
+    }
+  }
+
   var api = {
     VERSION_KEY: VERSION_KEY,
     CURRENT_VERSION: CURRENT_VERSION,
     STORED_KEYS: STORED.map(function (s) { return s.key; }),
     migrate: migrate,
     loadHistory: loadHistory,
+    loadSavedFacilities: loadSavedFacilities,
     lastReport: null
   };
 
