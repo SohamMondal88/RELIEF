@@ -7,6 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Find Doctors | Relief</title>
     <link rel="stylesheet" href="../assets/css/doctors.css">
+    <link rel="stylesheet" href="../assets/css/directory-ui.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" integrity="sha384-5e2ESR8Ycmos6g3gAKr1Jvwye8sW4U1u/cAKulfVJnkakCcMqhOudbtPnvJ+nbv7" crossorigin="anonymous">
     <!-- Vercel Web Analytics -->
     <script src="../assets/js/vercel-analytics.js"></script>
@@ -66,6 +67,8 @@
         <div class="container">
             <h1>Find Doctors Near You</h1>
             <p>Search for healthcare professionals in your area</p>
+            <p class="emergency-note"><strong>Emergency?</strong> <a href="tel:112">Call 112</a> now. You do not need to sign in or share your location.</p>
+            <p class="demo-note" id="demo-note" role="note"></p>
 
             <div class="search-filters">
                 <div class="search-box">
@@ -111,7 +114,7 @@
 
             <div class="doctor-results">
                 <div class="results-header">
-                    <h3>Available Doctors</h3>
+                    <h3>Doctors (sample listings)</h3>
                     <div class="sort-options">
                         <span>Sort by:</span>
                         <select aria-label="Sort doctors by">
@@ -121,6 +124,8 @@
                         </select>
                     </div>
                 </div>
+
+                <p id="directory-status" class="directory-status" role="status" aria-live="polite"></p>
 
                 <div class="doctors-list">
                     <!-- Doctor cards will be populated by JavaScript -->
@@ -211,6 +216,8 @@
 
     <script src="../assets/js/session-guard.js"></script>
     <script src="../assets/js/main.js"></script>
+    <script src="../assets/js/request-resilience.js"></script>
+    <script src="../assets/js/directory-states.js"></script>
     <script src="../assets/js/doctors.js"></script>
 
     <script src="../assets/js/i18n.js"></script>

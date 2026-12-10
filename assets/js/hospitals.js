@@ -2,6 +2,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const U = window.FacilityUtils;
     const DATA_URL = '../assets/data/facilities.json';
     const R = typeof ReliefResilience !== 'undefined' ? ReliefResilience : null;
+    const DS = window.DirectoryStates;
     const DEFAULT_CENTER = [22.9868, 87.8550]; // West Bengal, used when no location is saved
 
     const hospitalsList = document.querySelector('.hospitals-list');
@@ -16,7 +17,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const statusEl = document.getElementById('directory-status');
     const locateButton = document.getElementById('use-my-location');
 
-    if (!hospitalsList || !U) return;
+    if (!hospitalsList || !U || !DS) return;
 
     let facilities = [];
     let reviewPolicy = U.getReviewPolicy(null);
@@ -262,11 +263,9 @@ document.addEventListener('DOMContentLoaded', function() {
     function render(list, note) {
         hospitalsList.innerHTML = '';
         if (list.length === 0) {
-            const p = document.createElement('p');
-            p.className = 'no-results';
-            p.textContent = 'No facilities found matching your criteria. Try clearing a filter or searching for something else.';
-            hospitalsList.appendChild(p);
-            setStatus('No facilities found.');
+            // Records exist, the search or filters leave none: not an error and not an empty directory.
+            DS.show(hospitalsList, 'no-match', { kind: 'hospitals' });
+            setStatus(DS.statusText('no-match', { kind: 'hospitals' }));
             updateMapMarkers([]);
             return;
         }
@@ -339,36 +338,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }, { timeout: 10000, maximumAge: 300000 });
     }
 
-    function showLoading(message) {
-        const text = message || 'Loading facilities...';
-        if (R) R.renderState(hospitalsList, { state: 'loading', message: text });
-        else hospitalsList.innerHTML = '<p class="loading-state">' + text + '</p>';
-        setStatus(text);
-    }
-
-    // `error` is whatever failed: a fetch/HTTP failure, or bad data. It decides the wording
-    // (offline / timeout / server) and whether a retry makes sense.
-    function showError(error) {
-        const info = R ? R.classify(error) : null;
-        if (R) {
-            R.renderState(hospitalsList, {
-                state: 'error',
-                error: info,
-                // Facility data is used when people need care, so always say what to do if it is urgent.
-                emergency: true
-            }, loadFacilities);
-        } else {
-            hospitalsList.innerHTML = '<div class="error-state" role="alert"><p>The facility list could not be loaded. Check your connection and try again.</p></div>';
-            const retry = document.createElement('button');
-            retry.type = 'button';
-            retry.className = 'btn-filter';
-            retry.textContent = 'Retry';
-            retry.addEventListener('click', loadFacilities);
-            hospitalsList.firstChild.appendChild(retry);
-        }
-        setStatus(info ? info.title + '. ' + info.message : 'The facility list could not be loaded.');
-    }
-
     // Plain fetch that reports HTTP failures with a status, so they can be told apart.
     function fetchFacilities() {
         const timeoutMs = 10000;
@@ -398,35 +367,54 @@ document.addEventListener('DOMContentLoaded', function() {
             .finally(() => { if (timer) clearTimeout(timer); });
     }
 
-    function loadFacilities() {
-        showLoading();
+    // Reads and checks the facility file. Throws for anything that is not a usable list, so the
+    // loader can tell "could not load" (error) from "loaded, nothing in it" (empty).
+    function readFacilities() {
         // Reading a static file is safe to repeat, so transient failures are retried quietly first.
         const load = R
             ? R.retry(fetchFacilities, {
                 method: 'GET',
-                onRetry: (info) => showLoading('Still trying to load facilities (attempt ' + (info.attempt + 1) + ')...')
+                onRetry: (info) => setStatus('Still trying to load facilities (attempt ' + (info.attempt + 1) + ')...')
             })
             : fetchFacilities();
-        load
-            .then(data => {
-                // Records that break the data contract are left out instead of breaking the page.
-                const checked = window.FacilitySchema ? window.FacilitySchema.validateDataset(data) : null;
-                if (checked && !checked.ok) throw new Error('Facility data is not usable: ' + checked.problems.join('; '));
-                if (checked && checked.quarantined.length > 0) {
-                    console.warn('Skipped ' + checked.quarantined.length + ' facility record(s) that break the data contract:',
-                        checked.quarantined.map(q => (q.id || '#' + q.index) + ' (' + q.errors.join(', ') + ')'));
-                }
-                facilities = U.normalizeFacilities(checked ? checked.accepted : data);
-                reviewPolicy = U.getReviewPolicy(data);
-                populateFilters();
-                applyFilters();
-                // The correction form (facility-corrections-ui.js) fills its list from this.
-                document.dispatchEvent(new CustomEvent('relief:facilities-loaded', { detail: { facilities: facilities } }));
-            })
-            .catch(error => {
-                if (R) R.logError('hospitals load', error, { url: R.safeUrl(DATA_URL) });
-                showError(error);
-            });
+        return load.then(data => {
+            // Records that break the data contract are left out instead of breaking the page.
+            const checked = window.FacilitySchema ? window.FacilitySchema.validateDataset(data) : null;
+            if (checked && !checked.ok) throw Object.assign(new Error('Facility data is not usable: ' + checked.problems.join('; ')), { code: 'backend-unavailable', reason: 'bad-answer' });
+            if (checked && checked.quarantined.length > 0) {
+                console.warn('Skipped ' + checked.quarantined.length + ' facility record(s) that break the data contract:',
+                    checked.quarantined.map(q => (q.id || '#' + q.index) + ' (' + q.errors.join(', ') + ')'));
+            }
+            // Every record broken is a data problem, not an empty directory.
+            if (checked && checked.accepted.length === 0 && checked.quarantined.length > 0) {
+                throw Object.assign(new Error('No facility record is usable'), { code: 'backend-unavailable', reason: 'bad-answer' });
+            }
+            reviewPolicy = U.getReviewPolicy(data);
+            return U.normalizeFacilities(checked ? checked.accepted : data);
+        });
+    }
+
+    const loader = DS.createLoader({
+        container: hospitalsList,
+        statusEl,
+        kind: 'hospitals',
+        resilience: R,
+        source: readFacilities,
+        isRecord: f => Boolean(f && f.name),
+        onReady: items => {
+            facilities = items;
+            populateFilters();
+            applyFilters();
+            // The correction form (facility-corrections-ui.js) fills its list from this.
+            document.dispatchEvent(new CustomEvent('relief:facilities-loaded', { detail: { facilities: facilities } }));
+        },
+        onError: error => {
+            if (R) R.logError('hospitals load', error, { url: R.safeUrl(DATA_URL) });
+        }
+    });
+
+    function loadFacilities() {
+        return loader.run();
     }
 
     hospitalsList.addEventListener('click', function(e) {
