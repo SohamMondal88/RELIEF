@@ -253,13 +253,36 @@ function initMobileNavigation(doc = (typeof document !== 'undefined' ? document 
         if (!targetNav.id) {
             targetNav.id = 'main-nav-links';
         }
-        hamburger.setAttribute('aria-controls', targetNav.id);
+        // The menu can be several lists (links, then Emergency/Login/Sign Up). Control all of those that have an id.
+        const controlled = [];
+        navLinksList.forEach(nav => { if (nav && nav.id && controlled.indexOf(nav.id) === -1) controlled.push(nav.id); });
+        hamburger.setAttribute('aria-controls', (controlled.length ? controlled : [targetNav.id]).join(' '));
     }
+
+    // While the menu is closed on a phone it is parked off-screen. Mark it inert so Tab does not walk
+    // through links nobody can see. A no-op where there is no window (tests) or no matchMedia.
+    const mobileQuery = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        ? window.matchMedia('(max-width: 992px)') : null;
+    const syncMenuFocusability = function() {
+        const open = hamburger.classList.contains('active');
+        const hide = !!(mobileQuery && mobileQuery.matches) && !open;
+        navLinksList.forEach(nav => {
+            if (!nav || typeof nav.setAttribute !== 'function') return;
+            if (hide) nav.setAttribute('inert', '');
+            else if (typeof nav.removeAttribute === 'function') nav.removeAttribute('inert');
+        });
+    };
+    if (mobileQuery) {
+        if (typeof mobileQuery.addEventListener === 'function') mobileQuery.addEventListener('change', syncMenuFocusability);
+        else if (typeof mobileQuery.addListener === 'function') mobileQuery.addListener(syncMenuFocusability);
+    }
+    syncMenuFocusability();
 
     const closeMobileMenu = function() {
         hamburger.classList.remove('active');
         hamburger.setAttribute('aria-expanded', 'false');
         navLinksList.forEach(nav => nav.classList && nav.classList.remove('active'));
+        syncMenuFocusability();
     };
 
     const toggleMobileMenu = function() {
@@ -269,11 +292,29 @@ function initMobileNavigation(doc = (typeof document !== 'undefined' ? document 
         hamburger.classList.toggle('active', willExpand);
         hamburger.setAttribute('aria-expanded', willExpand ? 'true' : 'false');
         navLinksList.forEach(nav => nav.classList && nav.classList.toggle('active', willExpand));
+        syncMenuFocusability();
+        return willExpand;
     };
 
     hamburger.addEventListener('click', function(e) {
         if (e && e.stopPropagation) e.stopPropagation();
-        toggleMobileMenu();
+        const opened = toggleMobileMenu();
+        // Opened from the keyboard (Enter or Space reports detail 0): the menu is before the button in
+        // the page, so move focus into it instead of leaving the user to Shift+Tab back.
+        if (opened && e && e.detail === 0 && navLinksList.length && typeof navLinksList[0].querySelector === 'function') {
+            const first = navLinksList[0].querySelector('a[href]');
+            if (first && typeof first.focus === 'function') first.focus();
+        }
+    });
+
+    // Tabbing out of the open menu (past its last link) closes it instead of leaving it covering the page.
+    doc.addEventListener('focusin', function(e) {
+        if (!hamburger.classList.contains('active') || !e || !e.target) return;
+        const target = e.target;
+        if (hamburger.contains && hamburger.contains(target)) return;
+        let insideNav = false;
+        navLinksList.forEach(nav => { if (nav.contains && nav.contains(target)) insideNav = true; });
+        if (!insideNav) closeMobileMenu();
     });
 
     // Close mobile menu on Escape key press and restore focus to hamburger

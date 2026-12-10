@@ -1,0 +1,80 @@
+/*
+ * Shared header and footer additions (Issue #104).
+ * The markup itself is generated from scripts/site-chrome/*.html (see docs/SHARED_HEADER_FOOTER.md).
+ * This file holds only what every page needs and no page stylesheet provides: the Emergency link,
+ * the current-page state and a visible keyboard focus in the menu.
+ */
+
+/* Emergency is always one tap away, signed in or not. White on #b3261e is about 6.5:1. */
+.nav-links a.nav-emergency {
+    background: #b3261e;
+    color: #fff;
+    border-radius: 999px;
+    padding: 0.4rem 0.9rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.nav-links a.nav-emergency:hover,
+.nav-links a.nav-emergency:focus-visible {
+    background: #8c1c16;
+    color: #fff;
+}
+
+/* The page you are on. Not colour alone: bold and underlined. */
+.nav-links a[aria-current="page"],
+.footer a[aria-current="page"] {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.nav-links a:focus-visible,
+.nav-links button:focus-visible,
+.hamburger:focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+}
+
+.footer .footer-emergency a {
+    font-weight: 700;
+}
+
+@media (max-width: 992px) {
+    /* The closed menu is parked off-screen, not hidden. main.js also marks it inert so Tab skips it;
+       this keeps links unreachable even if the script has not run. */
+    .nav-links:not(.active) {
+        visibility: hidden;
+    }
+    .nav-links.active {
+        visibility: visible;
+    }
+}
+
+@media (max-width: 992px) {
+    /* Both lists (links on the left, Emergency/Login/Sign Up on the right) are fixed panels at the same
+       spot, so with the menu open they were drawn on top of each other. Keep the links list scrollable
+       and pin the actions list to the bottom of the screen, clear of the phone's home indicator. */
+    .navbar-left .nav-links {
+        overflow-y: auto;
+        padding-bottom: 340px;
+        max-height: 100vh;
+    }
+
+    .navbar-right .nav-links {
+        top: auto;
+        bottom: 0;
+        height: auto;
+        /* the bottom 76px stay clear of the floating Emergency SOS button */
+        padding: 12px 20px calc(76px + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid rgba(0, 0, 0, 0.1);
+        box-shadow: none;
+        z-index: 1001;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nav-links {
+        transition: none !important;
+    }
+}
