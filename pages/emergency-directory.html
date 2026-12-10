@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/leaflet@1.7.1/dist/leaflet.js; style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet@1.7.1/dist/leaflet.css https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://fonts.googleapis.com/; font-src 'self' https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com/leaflet@1.7.1/dist/images/ https://encrypted-tbn0.gstatic.com https://jovialjourneys.co.in https://kalyaniinfrastructure.com; connect-src 'self' https://nominatim.openstreetmap.org; frame-src https://www.google.com/maps/embed; worker-src 'self'; manifest-src 'self'; media-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#00b894">
+    <title>Emergency Resource Directory | Relief</title>
+    <link rel="stylesheet" href="../assets/css/emergency-contacts.css">
+    <link rel="stylesheet" href="../assets/css/emergency-directory.css">
+    <link rel="icon" type="image/jpg" href="../assets/images/favicon.jpg">
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header class="ed-header">
+        <a href="../index.html" class="ed-brand"><img src="../assets/images/logo.jpg" alt="" width="40" height="40"> <span>Relief</span></a>
+        <nav aria-label="Main navigation" class="ed-nav">
+            <a href="../index.html">Home</a>
+            <a href="ambulances.html">Ambulances</a>
+            <a href="emergency-hub.html">Disaster hub</a>
+            <a href="firstaid.html">First aid</a>
+            <a href="hospitals.html">Hospitals</a>
+        </nav>
+    </header>
+
+    <main id="main-content" class="ed-wrap" tabindex="-1">
+        <h1>Emergency resource directory</h1>
+        <p class="ed-emergency" role="note">
+            <strong>In an emergency, call your local emergency number: <a href="tel:112">112</a> in India.</strong>
+            RELIEF does not dispatch help and never places a call for you. Search works without signing in and without sharing your location.
+        </p>
+
+        <section aria-labelledby="ed-search-title" id="emergency-directory-root">
+            <h2 id="ed-search-title">Search</h2>
+            <div class="ed-controls">
+                <div class="ed-field">
+                    <label for="emergency-directory-query">Search by service, number or place</label>
+                    <input type="search" id="emergency-directory-query" class="ec-select" maxlength="100" autocomplete="off" placeholder="for example ambulance, 112, first aid">
+                </div>
+                <div class="ed-field">
+                    <label for="emergency-directory-region">Region</label>
+                    <select id="emergency-directory-region" class="ec-select">
+                        <option value="">All regions</option>
+                    </select>
+                </div>
+                <div class="ed-field">
+                    <label for="emergency-directory-kind">Type</label>
+                    <select id="emergency-directory-kind" class="ec-select">
+                        <option value="">Numbers and pages</option>
+                        <option value="number">Phone numbers only</option>
+                        <option value="resource">Pages and guides only</option>
+                    </select>
+                </div>
+            </div>
+            <p id="emergency-directory-live" class="ec-sr" role="status" aria-live="polite"></p>
+            <div id="emergency-directory-results">
+                <p class="ec-loading">Loading the directory. If this is an emergency, do not wait: call <a href="tel:112">112</a> (India) or your local emergency number.</p>
+            </div>
+            <noscript><p class="ec-fallback">Search needs JavaScript. Numbers by region are listed on the <a href="ambulances.html#emergency-contacts">ambulance page</a>. In an emergency call <a href="tel:112">112</a> (India) or your local emergency number.</p></noscript>
+        </section>
+
+        <section aria-labelledby="ed-about-title" class="ed-about">
+            <h2 id="ed-about-title">About this list</h2>
+            <ul>
+                <li>Each entry shows where it comes from. "Checked" means a person opened that source on the date shown. "Not checked" means no one has, so confirm it yourself.</li>
+                <li>Old checks show "Needs re-check". Review rules are documented in the RELIEF project repository (docs/EMERGENCY_CONTACTS.md).</li>
+                <li>Pages on RELIEF itself are not official health authority pages. First aid guides are general information, not medical advice.</li>
+            </ul>
+        </section>
+    </main>
+
+    <script src="../assets/js/emergency-contacts.js"></script>
+    <script src="../assets/js/emergency-directory.js"></script>
+</body>
+</html>

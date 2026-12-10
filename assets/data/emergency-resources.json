@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "reviewIntervalDays": 180,
+  "note": "Resources besides phone numbers (those live in emergency-contacts.json). origin 'official' needs an https source url and may carry a lastChecked date (YYYY-MM-DD) only if someone opened that page that day. origin 'relief' is RELIEF's own page: it has no external source and is never shown as reviewed unless lastChecked is set. See docs/EMERGENCY_CONTACTS.md.",
+  "resources": [
+    {
+      "id": "in-erss-portal",
+      "title": "India emergency response (ERSS 112) portal",
+      "summary": "Official portal of the Emergency Response Support System, the single emergency number service for India.",
+      "origin": "official",
+      "region": "IN",
+      "url": "https://112.gov.in",
+      "source": {
+        "name": "Government of India, ERSS",
+        "url": "https://112.gov.in"
+      },
+      "lastChecked": "2026-12-10",
+      "checkNote": "Page opened on 2026-12-10. It is a JavaScript app, so its content was not read by a script.",
+      "keywords": [
+        "112",
+        "police",
+        "fire",
+        "medical",
+        "single number",
+        "india"
+      ],
+      "emergencyTypes": [
+        "any"
+      ],
+      "audience": [
+        "everyone"
+      ],
+      "category": "emergency"
+    },
+    {
+      "id": "in-ndma-portal",
+      "title": "India disaster management (NDMA) portal",
+      "summary": "Official portal of the National Disaster Management Authority, Ministry of Home Affairs. Only the home page was checked: open it to find guidance for your kind of disaster.",
+      "origin": "official",
+      "region": "IN",
+      "url": "https://ndma.gov.in",
+      "source": {
+        "name": "National Disaster Management Authority, Government of India",
+        "url": "https://ndma.gov.in"
+      },
+      "lastChecked": "2026-12-10",
+      "checkNote": "Home page opened on 2026-12-10 and identifies itself as the National Disaster Management Authority (Ministry of Home Affairs). Individual guidance pages were not reviewed.",
+      "keywords": [
+        "flood",
+        "earthquake",
+        "cyclone",
+        "heatwave",
+        "disaster",
+        "preparedness",
+        "ndma"
+      ],
+      "emergencyTypes": [
+        "disaster"
+      ],
+      "audience": [
+        "everyone"
+      ],
+      "category": "emergency"
+    },
+    {
+      "id": "eu-112-page",
+      "title": "112, the EU emergency number",
+      "summary": "European Commission page about calling 112 from any EU country.",
+      "origin": "official",
+      "region": "EU",
+      "url": "https://digital-strategy.ec.europa.eu/en/policies/112",
+      "source": {
+        "name": "European Commission",
+        "url": "https://digital-strategy.ec.europa.eu/en/policies/112"
+      },
+      "lastChecked": "2026-12-10",
+      "checkNote": "Page opened on 2026-12-10, titled \"112 - the EU's emergency phone number\".",
+      "keywords": [
+        "112",
+        "europe",
+        "travel",
+        "ambulance",
+        "police",
+        "fire"
+      ],
+      "emergencyTypes": [
+        "any"
+      ],
+      "audience": [
+        "travellers"
+      ],
+      "category": "emergency"
+    },
+    {
+      "id": "uk-when-to-call-999",
+      "title": "When to call 999 (NHS)",
+      "summary": "NHS guidance on which situations need an emergency ambulance in the United Kingdom.",
+      "origin": "official",
+      "region": "UK",
+      "url": "https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-call-999/",
+      "source": {
+        "name": "NHS",
+        "url": "https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-call-999/"
+      },
+      "lastChecked": "2026-12-10",
+      "checkNote": "Page opened on 2026-12-10, titled \"When to call 999\".",
+      "keywords": [
+        "999",
+        "ambulance",
+        "united kingdom",
+        "when to call"
+      ],
+      "emergencyTypes": [
+        "medical"
+      ],
+      "audience": [
+        "everyone"
+      ],
+      "category": "emergency"
+    },
+    {
+      "id": "relief-first-aid",
+      "title": "First aid guides on RELIEF",
+      "summary": "Step by step first aid guides that open from a saved copy when you have been online once. General information, not medical advice.",
+      "origin": "relief",
+      "region": "ALL",
+      "url": "firstaid.html",
+      "source": {
+        "name": "RELIEF first aid guides (this site, not an official health authority)",
+        "url": null
+      },
+      "lastChecked": null,
+      "checkNote": "Not reviewed against an official source in this directory. See each guide for its own review information.",
+      "keywords": [
+        "first aid",
+        "bleeding",
+        "burn",
+        "cpr",
+        "choking",
+        "offline"
+      ],
+      "emergencyTypes": [
+        "medical"
+      ],
+      "audience": [
+        "everyone",
+        "caregivers"
+      ],
+      "category": "emergency"
+    },
+    {
+      "id": "relief-ambulances-sos",
+      "title": "Ambulance page, emergency SOS and numbers by region",
+      "summary": "RELIEF's ambulance page. RELIEF does not dispatch help: use the numbers there to call your local emergency service yourself.",
+      "origin": "relief",
+      "region": "ALL",
+      "url": "ambulances.html#emergency-contacts",
+      "source": {
+        "name": "RELIEF (this site)",
+        "url": null
+      },
+      "lastChecked": null,
+      "checkNote": "Numbers on that page carry their own source and date.",
+      "keywords": [
+        "ambulance",
+        "sos",
+        "emergency",
+        "call"
+      ],
+      "emergencyTypes": [
+        "any",
+        "medical"
+      ],
+      "audience": [
+        "everyone"
+      ],
+      "category": "emergency"
+    },
+    {
+      "id": "relief-hospitals",
+      "title": "Find hospitals and clinics",
+      "summary": "Facility list with a verification label per record. Records can be sample or unverified, so call ahead before travelling.",
+      "origin": "relief",
+      "region": "ALL",
+      "url": "hospitals.html",
+      "source": {
+        "name": "RELIEF facility directory (this site)",
+        "url": null
+      },
+      "lastChecked": null,
+      "checkNote": "Each facility shows its own verification state.",
+      "keywords": [
+        "hospital",
+        "clinic",
+        "nearest",
+        "facility"
+      ],
+      "emergencyTypes": [
+        "medical"
+      ],
+      "audience": [
+        "everyone"
+      ],
+      "category": "general"
+    }
+  ],
+  "owner": "RELIEF maintainers (content owner role described in docs/EMERGENCY_RESOURCE_HUB.md)"
+}
