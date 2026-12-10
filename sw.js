@@ -11,7 +11,7 @@
  * Any other page that cannot be reached shows pages/offline.html instead of the
  * browser error. That page is not a copy of the missing page, nothing is saved.
  */
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const CACHE_PREFIX = 'relief-static-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
@@ -46,6 +46,7 @@ const ASSET_PATHS = [
   'assets/js/location-service.js',
   'assets/js/location-panel.js',
   'assets/js/i18n.js',
+  'assets/js/low-bandwidth.js',
   'assets/js/app-enhancements.js',
   'assets/locales/en.json',
   'assets/locales/bn.json',
