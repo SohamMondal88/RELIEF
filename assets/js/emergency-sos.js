@@ -452,6 +452,9 @@
         this.triggerBtn.setAttribute('aria-expanded', 'false');
         this.triggerBtn.addEventListener('click', (e) => {
           e.preventDefault();
+          // The document-level handler below also matches this button. Mark the event so that one tap is
+          // handled exactly once, not once per listener.
+          if (e) e.__reliefSosHandled = true;
           this.openConfirmationDialog();
         });
       }
@@ -461,10 +464,12 @@
         EmergencySOSController._delegatedListenerBound = true;
         document.addEventListener('click', (e) => {
           if (!e.target || typeof e.target.closest !== 'function') return;
+          if (e.__reliefSosHandled) return;
           const targetTrigger = e.target.closest('#relief-emergency-sos-trigger, .relief-sos-trigger-btn, .relief-sos-fab');
           if (targetTrigger) {
             e.preventDefault();
             const inst = (typeof window !== 'undefined' && window._reliefSOSInstance) || this;
+            e.__reliefSosHandled = true;
             if (inst && typeof inst.openConfirmationDialog === 'function') {
               inst.openConfirmationDialog();
             }
@@ -485,6 +490,9 @@
 
       this.state = SOS_STATES.AWAITING_CONFIRMATION;
       this.lastResult = null;
+      // Remember when the dialog appeared. A second tap on a phone (a double tap on the SOS button) lands on
+      // whatever the dialog drew under the finger, which could be Confirm. See handleConfirmClick.
+      this.dialogOpenedAt = Date.now();
       // Only remember the element that had focus before the dialog, never something inside it.
       if (!this.handleKeyDown) this.previouslyFocusedElement = document.activeElement;
 
@@ -600,6 +608,19 @@
         document.body.appendChild(announcer);
       }
       announcer.textContent = text;
+    }
+
+    /**
+     * Confirm is only honoured once the dialog has been on screen for a moment (default 600 ms), so a
+     * double tap on the SOS button cannot also confirm it. A deliberate press a moment later works as before.
+     */
+    handleConfirmClick() {
+      const guardMs = typeof this.options.confirmGuardMs === 'number' ? this.options.confirmGuardMs : 600;
+      if (this.state === SOS_STATES.AWAITING_CONFIRMATION && Date.now() - (this.dialogOpenedAt || 0) < guardMs) {
+        this.announce('Please review the details and press Confirm again to send the SOS request.');
+        return;
+      }
+      return this.executeConfirmedSOS();
     }
 
     /**
@@ -842,7 +863,7 @@
 
       const confirmBtn = document.getElementById('relief-sos-confirm-btn');
       if (confirmBtn) {
-        confirmBtn.addEventListener('click', () => this.executeConfirmedSOS());
+        confirmBtn.addEventListener('click', () => this.handleConfirmClick());
       }
 
       const retryBtn = document.getElementById('relief-sos-retry-btn');
