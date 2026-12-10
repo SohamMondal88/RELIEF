@@ -63,7 +63,7 @@ test.describe('facility directory: search and filters', () => {
       await expect(page.locator('.no-results')).toBeVisible();
     } else {
       await expect(cards(page)).toHaveCount(verified);
-      await expect(page.locator('.verify-badge')).toHaveText(Array(verified).fill('Verified'));
+      await expect(page.locator('.hospitals-list .verify-badge')).toHaveText(Array(verified).fill('Verified'));
     }
   });
 
