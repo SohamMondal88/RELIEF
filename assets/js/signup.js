@@ -22,27 +22,45 @@ document.addEventListener('DOMContentLoaded', function() {
         input.addEventListener('input', clearFieldErrors);
     });
 
+    // Per-field errors use the shared helper (form-errors.js): inline text tied to the field, aria-invalid, a
+    // summary and focus. A refusal from the server (email already used) uses the alert box below instead.
+    const FE = window.ReliefFormErrors;
+    const FIELD_CONFIG = {
+        name: { focusId: 'signup-name', errorId: 'signup-name-error' },
+        email: { focusId: 'signup-email', errorId: 'signup-email-error' },
+        password: { focusId: 'signup-password', errorId: 'signup-password-error' },
+        confirm: { focusId: 'signup-confirm-password', errorId: 'signup-confirm-password-error' },
+        terms: { focusId: 'terms', errorId: 'terms-error' }
+    };
+    const checkOptions = { fields: FIELD_CONFIG, order: ['name', 'email', 'password', 'confirm', 'terms'], summaryId: 'signup-error-summary', title: 'Please fix the following' };
+    const readValues = () => ({
+        name: document.getElementById('signup-name').value,
+        email: document.getElementById('signup-email').value,
+        password: document.getElementById('signup-password').value,
+        confirm: document.getElementById('signup-confirm-password').value,
+        terms: document.getElementById('terms').checked
+    });
+    if (FE) {
+        FE.bindSummaryLinks(document, 'signup-error-summary');
+        FE.bindLiveCorrection(document, Object.assign({ validate: () => window.ReliefFormValidators.validateSignup(readValues()) }, checkOptions));
+    }
+
     signupForm.addEventListener('submit', async function(e) {
         e.preventDefault();
 
         const name = document.getElementById('signup-name').value.trim();
         const email = document.getElementById('signup-email').value.trim().toLowerCase();
         const password = document.getElementById('signup-password').value;
-        const confirmPassword = document.getElementById('signup-confirm-password').value;
 
         clearFieldErrors();
 
-        if (password !== confirmPassword) {
-            showAlert('danger', 'Passwords do not match.');
-            markInvalid(document.getElementById('signup-confirm-password'), true);
+        // Everything wrong is reported together and nothing is sent. Typed values stay.
+        const problems = FE && window.ReliefFormValidators ? window.ReliefFormValidators.validateSignup(readValues()) : {};
+        if (Object.keys(problems).length > 0) {
+            FE.applyErrors(document, problems, checkOptions);
             return;
         }
-
-        if (password.length < 6) {
-            showAlert('danger', 'Password must be at least 6 characters.');
-            markInvalid(document.getElementById('signup-password'), true);
-            return;
-        }
+        FE && FE.clearErrors(document, checkOptions);
 
         const submitBtn = signupForm.querySelector('button[type="submit"]');
         if (submitBtn) {
@@ -92,7 +110,8 @@ function markInvalid(field, focus) {
 }
 
 function clearFieldErrors() {
-    document.querySelectorAll('#signup-form [aria-invalid]').forEach(function(field) {
+    // Only the fields marked by the alert below. Errors set by form-errors.js clear themselves as the value is fixed.
+    document.querySelectorAll('#signup-form [aria-describedby="' + FORM_MESSAGE_ID + '"]').forEach(function(field) {
         field.removeAttribute('aria-invalid');
         field.removeAttribute('aria-describedby');
     });

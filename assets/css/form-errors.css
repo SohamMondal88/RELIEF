@@ -1,0 +1,91 @@
+/*
+ * Shared form error styles for the contact, sign-in and sign-up forms (Issue #112).
+ * The dashboard has its own copy of the summary/field rules in dashboard.css. This file also overrides the
+ * page stylesheets' .error-message (auth.css hides it with opacity 0 until a ".show" class is added, which
+ * nothing added) so a message that form-errors.js shows can actually be seen.
+ */
+.error-message {
+    color: #b42318;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.form-group .error-message:not(:empty) {
+    opacity: 1;
+}
+
+.error-message[hidden],
+.error-summary[hidden],
+.form-hint[hidden] {
+    display: none;
+}
+
+.form-hint {
+    display: block;
+    margin: 4px 0 0;
+    color: #4b5563;
+    font-size: 0.85rem;
+}
+
+.error-summary {
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    border: 2px solid #b42318;
+    border-radius: 8px;
+    background: #fef3f2;
+    color: #7a1a12;
+    font-size: 0.9rem;
+    text-align: left;
+}
+
+.error-summary:focus {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+}
+
+.error-summary-title {
+    margin: 0 0 4px;
+    font-weight: 700;
+}
+
+.error-summary ul {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.error-summary a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+/* A flagged field is not marked by colour alone: thicker border plus the message under it. */
+input[aria-invalid="true"],
+textarea[aria-invalid="true"],
+select[aria-invalid="true"] {
+    border-color: #b42318 !important;
+    border-width: 2px;
+}
+
+input[type="checkbox"][aria-invalid="true"] {
+    outline: 2px solid #b42318;
+    outline-offset: 2px;
+}
+
+.form-submit-error {
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    border: 2px solid #b42318;
+    border-radius: 8px;
+    background: #fef3f2;
+    color: #7a1a12;
+    font-weight: 600;
+}
+
+.form-submit-error:focus {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+}
+
+.form-submit-error[hidden] {
+    display: none;
+}

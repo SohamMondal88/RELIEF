@@ -24,6 +24,20 @@ document.addEventListener('DOMContentLoaded', function() {
         input.addEventListener('input', clearFieldErrors);
     });
 
+    // Per-field errors use the shared helper (form-errors.js): inline text tied to the field, aria-invalid, a
+    // summary and focus. A refusal from the server (wrong password) uses the alert box below instead.
+    const FE = window.ReliefFormErrors;
+    const FIELD_CONFIG = {
+        email: { focusId: 'login-email', errorId: 'login-email-error' },
+        password: { focusId: 'login-password', errorId: 'login-password-error' }
+    };
+    const checkOptions = { fields: FIELD_CONFIG, order: ['email', 'password'], summaryId: 'login-error-summary', title: 'Please fix the following' };
+    const readValues = () => ({ email: document.getElementById('login-email').value, password: document.getElementById('login-password').value });
+    if (FE) {
+        FE.bindSummaryLinks(document, 'login-error-summary');
+        FE.bindLiveCorrection(document, Object.assign({ validate: () => window.ReliefFormValidators.validateLogin(readValues()) }, checkOptions));
+    }
+
     loginForm.addEventListener('submit', async function(e) {
         e.preventDefault();
 
@@ -31,6 +45,14 @@ document.addEventListener('DOMContentLoaded', function() {
         const password = document.getElementById('login-password').value;
 
         clearFieldErrors();
+
+        // Empty or malformed fields are reported together and nothing is sent. Typed values stay.
+        const problems = FE && window.ReliefFormValidators ? window.ReliefFormValidators.validateLogin(readValues()) : {};
+        if (Object.keys(problems).length > 0) {
+            FE.applyErrors(document, problems, checkOptions);
+            return;
+        }
+        FE && FE.clearErrors(document, checkOptions);
 
         const submitBtn = loginForm.querySelector('button[type="submit"]');
         if (submitBtn) {
@@ -81,7 +103,8 @@ function markInvalid(field, focus) {
 }
 
 function clearFieldErrors() {
-    document.querySelectorAll('#login-form [aria-invalid]').forEach(function(field) {
+    // Only the fields marked by the alert below. Errors set by form-errors.js clear themselves as the value is fixed.
+    document.querySelectorAll('#login-form [aria-describedby="' + FORM_MESSAGE_ID + '"]').forEach(function(field) {
         field.removeAttribute('aria-invalid');
         field.removeAttribute('aria-describedby');
     });

@@ -7,6 +7,10 @@
  *  - an error summary (role="alert") with a link to each field; focus goes to the
  *    summary when several things need fixing, or straight to the field when only one does
  *  - nothing is cleared: what the user typed stays where it is
+ *  - clearFieldError / bindLiveCorrection: once a field has an error, fixing it removes that one
+ *    error (and its line in the summary) as the person types, without moving focus
+ *  - showSubmissionError: a problem with the submission as a whole (the server said no, sign-in failed)
+ *    goes into a role="alert" box that receives focus
  *
  * The functions take the document as a parameter so they can be tested without a browser.
  *
@@ -110,6 +114,26 @@
   }
 
   /**
+   * Shows the error of ONE field: the message, aria-invalid and the aria-describedby link. The summary and
+   * the other fields are not touched, which makes it the right call for validating a field on blur.
+   */
+  function showFieldError(doc, key, text, options) {
+    const config = ((options && options.fields) || {})[key];
+    if (!config) return false;
+    const target = fieldElement(doc, config);
+    const message = config.errorId ? doc.getElementById(config.errorId) : null;
+    if (message) {
+      message.textContent = text;
+      message.hidden = false;
+    }
+    if (target) {
+      target.setAttribute('aria-invalid', 'true');
+      if (config.errorId) addToken(target, 'aria-describedby', config.errorId);
+    }
+    return true;
+  }
+
+  /**
    * Shows errors. Returns { count, first, focused } where `first` is the key of the first
    * field with a problem and `focused` is what received focus ("summary", "field" or null).
    *
@@ -130,19 +154,9 @@
     let first = null;
 
     items.forEach(function (item) {
-      const config = fields[item.key];
-      if (!config) return;
+      if (!fields[item.key]) return;
       if (first === null) first = item.key;
-      const target = fieldElement(doc, config);
-      const message = config.errorId ? doc.getElementById(config.errorId) : null;
-      if (message) {
-        message.textContent = item.message;
-        message.hidden = false;
-      }
-      if (target) {
-        target.setAttribute('aria-invalid', 'true');
-        if (config.errorId) addToken(target, 'aria-describedby', config.errorId);
-      }
+      showFieldError(doc, item.key, item.message, opts);
     });
 
     const summary = opts.summaryId ? doc.getElementById(opts.summaryId) : null;
@@ -214,10 +228,130 @@
     });
   }
 
+  // children is an HTMLCollection in a browser (no forEach), an array in the tests.
+  function kids(node) {
+    return Array.prototype.slice.call((node && node.children) || []);
+  }
+
+  function summaryItems(summary) {
+    const list = [];
+    kids(summary).forEach(function (child) {
+      if (child.tag === 'ul' || (child.tagName && String(child.tagName).toLowerCase() === 'ul')) {
+        kids(child).forEach(function (li) { list.push({ list: child, li: li }); });
+      }
+    });
+    return list;
+  }
+
+  function linkedFocusId(li) {
+    const found = kids(li).filter(function (c) { return c.getAttribute && c.getAttribute('data-focus-id'); })[0];
+    return found ? found.getAttribute('data-focus-id') : null;
+  }
+
+  /**
+   * Removes the error of ONE field (its message, aria-invalid, the aria-describedby link this module added)
+   * and its line in the summary. The summary is hidden when nothing is left. Focus does not move.
+   */
+  function clearFieldError(doc, key, options) {
+    const fields = (options && options.fields) || {};
+    const config = fields[key];
+    if (!config) return false;
+    const target = fieldElement(doc, config);
+    const message = config.errorId ? doc.getElementById(config.errorId) : null;
+    if (target) {
+      target.removeAttribute('aria-invalid');
+      if (config.errorId) removeAddedToken(target, 'aria-describedby', config.errorId);
+    }
+    if (message) {
+      message.textContent = '';
+      message.hidden = true;
+    }
+    const summary = options && options.summaryId ? doc.getElementById(options.summaryId) : null;
+    if (summary && !summary.hidden) {
+      summaryItems(summary).forEach(function (entry) {
+        if (linkedFocusId(entry.li) === config.focusId) entry.list.removeChild(entry.li);
+      });
+      const left = summaryItems(summary).length;
+      if (left === 0) {
+        while (summary.firstChild) summary.removeChild(summary.firstChild);
+        summary.hidden = true;
+      } else {
+        const title = kids(summary).filter(function (c) { return c.className === 'error-summary-title'; })[0];
+        if (title) title.textContent = title.textContent.replace(/\(\d+ problems?\)/, left === 1 ? '(1 problem)' : '(' + left + ' problems)');
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Lets a person correct a flagged field and see its error go away as soon as the value is acceptable.
+   * Only fields that currently show an error are re-checked, so nobody is told off for a field they have not
+   * finished yet. `validate()` returns the errors object for the current values (same shape as applyErrors).
+   * A field that is still wrong keeps its message, updated to the new reason. Safe to call twice.
+   */
+  function bindLiveCorrection(doc, options) {
+    const opts = options || {};
+    const fields = opts.fields || {};
+    let bound = 0;
+    Object.keys(fields).forEach(function (key) {
+      const config = fields[key];
+      // A radio group listens on its container: change events from every radio bubble up to it.
+      const target = doc.getElementById(config.groupId || config.focusId);
+      if (!target || typeof target.addEventListener !== 'function') return;
+      if (target.getAttribute('data-live-correction') === 'true') return;
+      target.setAttribute('data-live-correction', 'true');
+      const check = function () {
+        const flagged = doc.getElementById(config.groupId || config.focusId);
+        if (!flagged || flagged.getAttribute('aria-invalid') !== 'true') return;
+        const errors = typeof opts.validate === 'function' ? (opts.validate() || {}) : {};
+        const now = errors[key];
+        if (typeof now === 'string' && now.trim() !== '') {
+          const message = config.errorId ? doc.getElementById(config.errorId) : null;
+          if (message && message.textContent !== now) message.textContent = now;
+        } else {
+          clearFieldError(doc, key, opts);
+        }
+      };
+      target.addEventListener('input', check);
+      target.addEventListener('change', check);
+      bound++;
+    });
+    return bound;
+  }
+
+  /**
+   * A problem with the whole submission. The box should be role="alert" in the markup (so the text is
+   * read out) and is given focus so keyboard and screen reader users land on it. Typed values stay.
+   * options: { id, message, focus (default true) }
+   */
+  function showSubmissionError(doc, options) {
+    const opts = options || {};
+    const box = opts.id ? doc.getElementById(opts.id) : null;
+    if (!box) return false;
+    box.textContent = String(opts.message || '');
+    box.hidden = false;
+    if (box.getAttribute('tabindex') === null) box.setAttribute('tabindex', '-1');
+    if (opts.focus !== false && typeof box.focus === 'function') box.focus();
+    return true;
+  }
+
+  function clearSubmissionError(doc, id) {
+    const box = id ? doc.getElementById(id) : null;
+    if (!box) return false;
+    box.textContent = '';
+    box.hidden = true;
+    return true;
+  }
+
   return {
     buildSummary: buildSummary,
     applyErrors: applyErrors,
     clearErrors: clearErrors,
+    showFieldError: showFieldError,
+    clearFieldError: clearFieldError,
+    bindLiveCorrection: bindLiveCorrection,
+    showSubmissionError: showSubmissionError,
+    clearSubmissionError: clearSubmissionError,
     bindSummaryLinks: bindSummaryLinks
   };
 });
