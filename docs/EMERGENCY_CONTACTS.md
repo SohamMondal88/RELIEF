@@ -42,3 +42,14 @@ It is shown on `pages/ambulances.html` (section "Emergency numbers by region").
 * Unknown region or data that fails to load shows a manual fallback (no number is invented) and the page keeps a plain `tel:112` link for India.
 * Tap-to-call is an ordinary link to `tel:<number>`. Nothing dials, clicks or navigates by itself, and RELIEF does not place or relay calls.
 * `emergency-sos.js` still holds its own small regional table for the SOS dialog. Moving it onto this file is a follow-up.
+
+## Quick directory (Issue #105)
+
+`pages/emergency-directory.html` searches the phone numbers above plus the pages listed in
+`assets/data/emergency-resources.json` (code: `assets/js/emergency-directory.js`).
+
+* `origin: "official"` resources need an `https` URL and an `https` source URL. `lastChecked` is a date only if a person opened that page that day.
+* `origin: "relief"` resources are RELIEF's own pages (relative link, no external source). They stay "Not checked" until a real review date exists.
+* Search needs every word to match (title or number first, then summary, source, region and keywords). No sign-in, no location.
+* Empty search, nothing loaded and one-file-missing each have their own message, and none of them invents a number.
+* Mental health or other helplines are not listed yet because no official source for them has been opened and checked. Add them as `contacts` with a source.
