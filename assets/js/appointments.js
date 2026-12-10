@@ -186,6 +186,13 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    // Once a field is flagged, fixing it clears its message and its line in the summary as the person types.
+    FormErrors.bindLiveCorrection(document, {
+        fields: ERROR_FIELDS,
+        summaryId: SUMMARY_ID,
+        validate: function() { return Request.validateRequest(readInput()).errors; }
+    });
+
     function setStatus(message, isError) {
         statusRegion.textContent = message;
         statusRegion.classList.toggle('is-error', !!isError);

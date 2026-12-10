@@ -87,6 +87,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     FE.bindSummaryLinks(document, 'reminder-error-summary');
 
+    // Once a field is flagged, fixing it clears its message and its line in the summary as the person types.
+    FE.bindLiveCorrection(document, {
+        fields: ERROR_FIELDS,
+        summaryId: 'reminder-error-summary',
+        validate: () => (R.validateReminderInput(readForm(), { timeZone }) || {}).errors || {}
+    });
+
     function persist() {
         if (dataDeleted) return;
         const saved = R.saveReminders(localStorage, reminders);

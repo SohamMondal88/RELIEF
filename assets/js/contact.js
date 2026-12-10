@@ -7,19 +7,35 @@ const contactGuard = contactForm && window.ReliefFormGuard
     ? window.ReliefFormGuard.createGuard('contact', { maxAttempts: 3, windowMs: 60 * 1000, minFillMs: 1500 })
     : null;
 
+// Shared error display (form-errors.js): inline message tied to the field with aria-describedby, aria-invalid,
+// an error summary, and focus. The summary also lists what to fix when more than one field is wrong.
+const CONTACT_ERROR_FIELDS = {
+    name: { focusId: 'name', errorId: 'name-error' },
+    email: { focusId: 'email', errorId: 'email-error' },
+    message: { focusId: 'message', errorId: 'message-error' },
+    consent: { focusId: 'consent', errorId: 'consent-error' }
+};
+const CONTACT_ERROR_OPTIONS = {
+    fields: CONTACT_ERROR_FIELDS,
+    order: ['name', 'email', 'message', 'consent'],
+    summaryId: 'contact-error-summary',
+    title: 'Please fix the following'
+};
+
 if (contactForm) {
     window.ReliefFormGuard?.attachHoneypot(contactForm);
 
     contactForm.addEventListener('submit', function(e) {
         e.preventDefault();
 
-        // Reset previous error states
+        // Reset previous error states (the text the person typed is left alone)
         resetErrors();
 
-        // Validate form
-        const isValid = validateForm();
-
-        if (isValid) {
+        // Validate form. Several problems: focus goes to the summary. One problem: straight to its field.
+        const errors = collectContactErrors();
+        if (Object.keys(errors).length > 0) {
+            showContactErrors(errors);
+        } else {
             submitContactForm();
         }
     });
@@ -34,117 +50,111 @@ if (contactForm) {
     emailInput.addEventListener('blur', validateEmail);
     messageInput.addEventListener('blur', validateMessage);
     consentCheckbox.addEventListener('change', validateConsent);
+
+    // After a field was flagged, fixing it clears its message (and its line in the summary) as the person types.
+    if (window.ReliefFormErrors) {
+        window.ReliefFormErrors.bindSummaryLinks(document, CONTACT_ERROR_OPTIONS.summaryId);
+        window.ReliefFormErrors.bindLiveCorrection(document, Object.assign({ validate: collectContactErrors }, CONTACT_ERROR_OPTIONS));
+    }
 }
 
-function validateForm() {
-    let isValid = true;
+// The rules. Each returns the message for a wrong value, or '' when the value is fine.
+const CONTACT_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    // Validate each field
-    isValid = validateName() && isValid;
-    isValid = validateEmail() && isValid;
-    isValid = validateMessage() && isValid;
-    isValid = validateConsent() && isValid;
-
-    return isValid;
+function nameProblem(value) {
+    const name = String(value).trim();
+    if (name === '') return 'Please enter your name';
+    if (name.length < 2) return 'Name must be at least 2 characters';
+    if (name.length > CONTACT_LIMITS.name) return 'Name must be ' + CONTACT_LIMITS.name + ' characters or fewer';
+    return '';
 }
 
+function emailProblem(value) {
+    const email = String(value).trim();
+    if (email === '') return 'Please enter your email';
+    if (email.length > CONTACT_LIMITS.email) return 'Email address must be ' + CONTACT_LIMITS.email + ' characters or fewer';
+    if (!CONTACT_EMAIL_PATTERN.test(email)) return 'Please enter a valid email address';
+    return '';
+}
+
+function messageProblem(value) {
+    const message = String(value).trim();
+    if (message === '') return 'Please enter your message';
+    if (message.length < 10) return 'Message must be at least 10 characters';
+    if (message.length > CONTACT_LIMITS.message) return 'Message must be ' + CONTACT_LIMITS.message + ' characters or fewer (now ' + message.length + ')';
+    return '';
+}
+
+function consentProblem(checked) {
+    return checked ? '' : 'You must agree to the privacy policy';
+}
+
+// The message for each wrong field, from the current values. Nothing is shown or changed.
+function collectContactErrors() {
+    const found = {};
+    const problems = {
+        name: nameProblem(document.getElementById('name').value),
+        email: emailProblem(document.getElementById('email').value),
+        message: messageProblem(document.getElementById('message').value),
+        consent: consentProblem(document.getElementById('consent').checked)
+    };
+    Object.keys(problems).forEach(function(key) {
+        if (problems[key]) found[key] = problems[key];
+    });
+    return found;
+}
+
+function showContactErrors(errors) {
+    if (window.ReliefFormErrors) {
+        window.ReliefFormErrors.applyErrors(document, errors, CONTACT_ERROR_OPTIONS);
+    }
+}
+
+// Per-field checks (on blur and change): show or clear that one field's message and return true when it is fine.
 function validateName() {
     const nameInput = document.getElementById('name');
-    const errorElement = nameInput.nextElementSibling;
-    const nameValue = nameInput.value.trim();
-
-    if (nameValue === '') {
-        showError(nameInput, errorElement, 'Please enter your name');
-        return false;
-    }
-
-    if (nameValue.length < 2) {
-        showError(nameInput, errorElement, 'Name must be at least 2 characters');
-        return false;
-    }
-
-    if (nameValue.length > CONTACT_LIMITS.name) {
-        showError(nameInput, errorElement, 'Name must be ' + CONTACT_LIMITS.name + ' characters or fewer');
-        return false;
-    }
-
-    clearError(nameInput, errorElement);
-    return true;
+    return checkField('name', nameInput, nameInput.nextElementSibling, nameProblem(nameInput.value));
 }
 
 function validateEmail() {
     const emailInput = document.getElementById('email');
-    const errorElement = emailInput.nextElementSibling;
-    const emailValue = emailInput.value.trim();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (emailValue === '') {
-        showError(emailInput, errorElement, 'Please enter your email');
-        return false;
-    }
-
-    if (emailValue.length > CONTACT_LIMITS.email) {
-        showError(emailInput, errorElement, 'Email address must be ' + CONTACT_LIMITS.email + ' characters or fewer');
-        return false;
-    }
-
-    if (!emailRegex.test(emailValue)) {
-        showError(emailInput, errorElement, 'Please enter a valid email address');
-        return false;
-    }
-
-    clearError(emailInput, errorElement);
-    return true;
+    return checkField('email', emailInput, emailInput.nextElementSibling, emailProblem(emailInput.value));
 }
 
 function validateMessage() {
     const messageInput = document.getElementById('message');
-    const errorElement = messageInput.nextElementSibling;
-    const messageValue = messageInput.value.trim();
-
-    if (messageValue === '') {
-        showError(messageInput, errorElement, 'Please enter your message');
-        return false;
-    }
-
-    if (messageValue.length < 10) {
-        showError(messageInput, errorElement, 'Message must be at least 10 characters');
-        return false;
-    }
-
-    if (messageValue.length > CONTACT_LIMITS.message) {
-        showError(messageInput, errorElement, 'Message must be ' + CONTACT_LIMITS.message + ' characters or fewer (now ' + messageValue.length + ')');
-        return false;
-    }
-
-    clearError(messageInput, errorElement);
-    return true;
+    return checkField('message', messageInput, messageInput.nextElementSibling, messageProblem(messageInput.value));
 }
 
 function validateConsent() {
     const consentCheckbox = document.getElementById('consent');
-    const errorElement = consentCheckbox.nextElementSibling.nextElementSibling;
+    return checkField('consent', consentCheckbox, consentCheckbox.nextElementSibling.nextElementSibling, consentProblem(consentCheckbox.checked));
+}
 
-    if (!consentCheckbox.checked) {
-        showError(consentCheckbox, errorElement, 'You must agree to the privacy policy');
+function checkField(key, input, errorElement, problem) {
+    if (problem) {
+        showError(key, input, errorElement, problem);
         return false;
     }
-
-    clearError(consentCheckbox, errorElement);
+    clearError(key, input, errorElement);
     return true;
 }
 
-function showError(input, errorElement, message) {
+function showError(key, input, errorElement, message) {
     input.style.borderColor = 'var(--danger-color)';
     errorElement.textContent = message;
+    // aria-invalid + aria-describedby when the shared helper is on the page (it is, in the browser).
+    if (window.ReliefFormErrors) window.ReliefFormErrors.showFieldError(document, key, message, CONTACT_ERROR_OPTIONS);
 }
 
-function clearError(input, errorElement) {
+function clearError(key, input, errorElement) {
     input.style.borderColor = '#ddd';
     errorElement.textContent = '';
+    if (window.ReliefFormErrors) window.ReliefFormErrors.clearFieldError(document, key, CONTACT_ERROR_OPTIONS);
 }
 
 function resetErrors() {
+    if (window.ReliefFormErrors) window.ReliefFormErrors.clearErrors(document, CONTACT_ERROR_OPTIONS);
     const errorMessages = document.querySelectorAll('.error-message');
     errorMessages.forEach(el => el.textContent = '');
 
@@ -179,6 +189,12 @@ async function submitContactForm() {
     // The guard message (for example "Too many attempts") is shown when it is the reason, or on top of a failure.
     const guardText = !failedToSend || outcome.retryAfterMs > 0 ? outcome.message : '';
     if (contactGuard) window.ReliefFormGuard.showGuardMessage(contactForm, guardText);
+    // When only the guard spoke (too many attempts), move focus to its message as well.
+    const guardBox = guardText && !failedToSend ? contactForm.querySelector('.form-guard-message') : null;
+    if (guardBox) {
+        guardBox.setAttribute('tabindex', '-1');
+        guardBox.focus();
+    }
 }
 
 // Sends the message through ReliefAPI. Shows the thank-you text only after the backend confirmed it.
@@ -262,7 +278,10 @@ function showSendFailure(message) {
 
     const submit = contactForm.querySelector('button[type="submit"]');
     submit.parentNode.insertBefore(box, submit);
+    // Announced (role="alert") and focused, so a keyboard user is taken to the explanation and the way out.
+    box.setAttribute('tabindex', '-1');
     box.scrollIntoView({ block: 'nearest' });
+    box.focus();
 }
 
 // FAQ Accordion Functionality

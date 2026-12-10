@@ -60,13 +60,29 @@
       document.dispatchEvent(new CustomEvent('relief:location-changed', { detail: loc }));
     }
 
+    // A problem with what was typed marks the field (aria-invalid) and is announced by the alert below.
+    // A problem with the GPS is not the field's fault, so that one does not mark it.
+    function showError(message, markField) {
+      errorEl.textContent = message;
+      if (markField) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    }
+
+    function clearError() {
+      errorEl.textContent = '';
+      input.removeAttribute('aria-invalid');
+    }
+
+    // Typing a new value clears the old complaint; what was typed stays.
+    input.addEventListener('input', clearError);
+
     function setBusy(busy) {
       gpsBtn.disabled = busy;
       gpsBtn.setAttribute('aria-busy', busy ? 'true' : 'false');
     }
 
     gpsBtn.addEventListener('click', function () {
-      errorEl.textContent = '';
+      clearError();
       current.textContent = 'Finding your location...';
       setBusy(true);
       RL.getPositionWithRetry({ retries: 1, timeout: 10000 }).then(function (pos) {
@@ -77,14 +93,14 @@
       }).catch(function (err) {
         setBusy(false);
         refresh();
-        errorEl.textContent = err && err.reason ? err.message : RL.messageFor('unavailable');
+        showError(err && err.reason ? err.message : RL.messageFor('unavailable'), false);
         input.focus();
       });
     });
 
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      errorEl.textContent = '';
+      clearError();
       current.textContent = 'Looking up that place...';
       RL.resolveManualLocation(input.value).then(function (loc) {
         var saved = RL.saveLocation(loc);
@@ -93,14 +109,14 @@
         announce(saved);
       }).catch(function (err) {
         refresh();
-        errorEl.textContent = err && err.reason ? err.message : RL.messageFor('notfound');
+        showError(err && err.reason ? err.message : RL.messageFor('notfound'), true);
         input.focus();
       });
     });
 
     clearBtn.addEventListener('click', function () {
       RL.clearLocation();
-      errorEl.textContent = '';
+      clearError();
       refresh();
       announce(null);
       gpsBtn.focus();
