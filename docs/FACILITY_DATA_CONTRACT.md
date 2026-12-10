@@ -18,6 +18,7 @@ Current version: **1**
 | `phone` | no | text or `null` | 7 to 15 digits; only digits, spaces, `+`, `-`, `(`, `)`, `.` |
 | `hours` | no | text or `null` | Up to 200 characters |
 | `services` | no | list of text | Up to 40 items, each 1 to 80 characters |
+| `accessibility` | no | list of text or `null` | Up to 20 items, each 1 to 80 characters, for example `"Wheelchair accessible entrance"`. Missing or `null` means **unknown**, not "no access features" |
 | `lat`, `lng` | no | numbers | Give both or neither. Latitude -90 to 90, longitude -180 to 180. `0,0` is rejected. A point outside West Bengal is accepted with a warning |
 | `verified` | no | `true` / `false` | `true` needs `source` and `lastChecked` |
 | `source` | no | text or `null` | Where the information came from, up to 300 characters |
@@ -27,6 +28,18 @@ Missing, `null` and absent optional fields are all fine. The directory shows "No
 omits unknown contact details and sorts facilities without coordinates last.
 
 The file itself is either `{ "schemaVersion": 1, "facilities": [ ... ] }` or a bare list.
+
+## How the directory filters use the data
+
+The hospitals page offers a filter only when some record has the data behind it. With the data as it is now (no `hours` and no `accessibility` values) those two filters are not shown at all.
+
+- **Services** and **accessibility**: the choices are the distinct values found in the records. A record with no `accessibility` list is left out only when an accessibility filter is chosen. It is never treated as "accessible" or as "not accessible".
+- **Opening hours** has three choices, each shown only when a record can back it up:
+  - **Hours listed**: the record has any `hours` text.
+  - **Open now** and **Open 24 hours**: the record's `hours` is in a format the page can read **and** the record is currently `verified` (source, verifier and a check date inside the review window, see FACILITY_VERIFICATION_POLICY.md). Readable formats: `Open 24 hours`, `24/7`, and `;`-separated parts like `Mon-Sat 9:00-15:00; Sun closed` or `Daily 08:00-20:00` (24 hour clock, start before end, one range per day). Anything else (am/pm, "9-5", overnight ranges, free text) is not guessed.
+  - "Now" is read in **India Standard Time (UTC+5:30, no daylight saving)**, because every record is in West Bengal, whatever time zone the device is set to. The device clock is trusted, so a wrong clock gives a wrong answer. A listing never accounts for public holidays, so "Open now" always says "listed hours".
+  - A day that is not in the text is **unknown**, not closed. Write `Sun closed` to say it is closed.
+- Records whose hours are unknown (none, unreadable, not verified, day not listed) are neither open nor closed. An "open now" search leaves them out and says how many, and that this does not mean they are closed.
 
 ## What happens to a bad record
 
@@ -64,4 +77,4 @@ To cover a new rule, add a case to `invalid-records.json`.
 
 ## Changelog
 
-- **1**: first version. Required `id`, `name`, `type`, `district`; optional contact, location and verification fields.
+- **1** (optional `accessibility` list added, no version change): first version. Required `id`, `name`, `type`, `district`; optional contact, location and verification fields.

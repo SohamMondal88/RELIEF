@@ -47,6 +47,21 @@ A person with a screen reader should still run this list, and add the result to 
 7. Symptom checker: press Next and View Guidance. Is the new step or the results region announced?
 8. SOS dialog on the ambulances page: open it, close it with Escape, check that focus returns to the button.
 
+## Maps and result lists (Issue #80)
+
+The Leaflet map on the hospitals, pharmacies and ambulances pages is an extra, never the only way to a result.
+`assets/js/directory-list.js` (`DirectoryList`) gives every directory the same list:
+
+- The results are a real `<ul aria-label="N facilities found">` with one `<li>` per result, in the reading order before the map.
+- Each result shows its name (a heading), address or area, phone number and these actions, each named with the result ("Call Sample Hospital", "Directions to Sample Hospital", "Show Sample Hospital on the map"). They are native `<a>` and `<button type="button">` elements, so Tab, Enter and Space work with no extra code.
+- A result without a valid position (missing, not a number, out of range, 0,0) stays in the list with "Not shown on the map" and has no Directions or Show on map button. It is never placed at a made-up point.
+- The map container is a labelled `region` described by a note that the list holds the same results, with a "Skip the map and go to the list of results" link before it. Markers have a `title` and `alt` with the result's name and are keyboard focusable.
+- If the map library does not load or throws, the map box is hidden and a note says so. If tiles fail (`tileerror`) the note says the map may be blank and that the list has everything. The list never depends on the map.
+- "Show on map" moves the map and opens the popup. Focus stays on the button and the status line announces "Showing X on the map."
+- The doctors page has no map, so its list (also a labelled `<ul>`, with "Book appointment with X" buttons) is the only view.
+
+Tests: `tests/directory-list.test.js` (helpers, tile failure, missing library, invalid positions on each page) and `e2e/map-list-fallback.spec.js` (keyboard use with the map blocked).
+
 ## Known gaps
 
 - Heading levels skip in places (an `h3` follows the `h1` on the hospitals, doctors, symptoms and first aid pages, and the footer headings). axe reports these as best practice, not as WCAG failures, and fixing them means changing styled tags across many pages.

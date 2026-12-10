@@ -1,6 +1,11 @@
 document.addEventListener('DOMContentLoaded', function() {
-    // Mock pharmacy data
-    const pharmacies = [
+    const DS = window.DirectoryStates;
+    const DL = window.DirectoryList;
+    if (!DS || !DL) return;
+
+    // Sample listings for demonstration. They are not real pharmacies (see the notice on the page).
+    // A real source can be registered with window.ReliefDirectorySources.pharmacies (directory-states.js).
+    const SAMPLE_PHARMACIES = [
         {
             id: 1,
             name: "City Pharmacy",
@@ -105,7 +110,12 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     ];
 
+    let pharmacies = [];
+
     // DOM elements
+    const statusEl = document.getElementById('directory-status');
+    const demoNote = document.getElementById('demo-note');
+    if (demoNote) demoNote.textContent = DS.demoNotice('pharmacies');
     const pharmaciesList = document.querySelector('.pharmacies-list');
     const searchInput = document.querySelector('.search-box input');
     const pharmacyTypeFilter = document.getElementById('pharmacy-type');
@@ -117,6 +127,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize map
     let map;
     let markers = [];
+    const markerById = {};
+    let mapAccess = null;
     let userMarker = null;
     const DEFAULT_CENTER = [22.9868, 87.8550]; // West Bengal, used when no location is saved
 
@@ -127,6 +139,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function setUserMarker(location) {
+        if (!map) return;
         if (userMarker) {
             map.removeLayer(userMarker);
             userMarker = null;
@@ -144,36 +157,62 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     function initMap() {
-        // Use the saved location if there is one, otherwise a West Bengal overview
-        const userLocation = getUserLocation();
-        const center = userLocation || DEFAULT_CENTER;
+        const mapElement = document.getElementById('map');
+        if (!mapElement) return;
+        // The list is the primary view. The map is labelled as a region that repeats the list.
+        if (!pharmaciesList.id) pharmaciesList.id = 'pharmacies-results';
+        mapAccess = DL.mapAccess(mapElement, {
+            label: 'Map of pharmacies. Every pharmacy on the map is also in the list of results.',
+            listElement: pharmaciesList,
+            listId: pharmaciesList.id,
+            noteId: 'pharmacies-map-note'
+        });
+        // The map library comes from a CDN. Without it the list still works.
+        if (typeof L === 'undefined') {
+            mapAccess.unavailable('The map could not be loaded. The pharmacy list still has every name, address and phone number, and Directions opens the route in your maps app.');
+            return;
+        }
+        try {
+            // Use the saved location if there is one, otherwise a West Bengal overview
+            const userLocation = getUserLocation();
+            const center = userLocation || DEFAULT_CENTER;
 
-        map = L.map('map').setView(center, userLocation ? 13 : 7);
+            map = L.map('map').setView(center, userLocation ? 13 : 7);
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        }).addTo(map);
+            const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+            DL.watchTiles(tiles, mapAccess);
 
-        // Add marker for user's location if available
-        setUserMarker(userLocation);
+            // Add marker for user's location if available
+            setUserMarker(userLocation);
+        } catch (error) {
+            map = null;
+            mapAccess.unavailable('The map could not be shown. The pharmacy list still has every name, address and phone number.');
+        }
     }
 
     function updateMapMarkers(pharmaciesToShow) {
+        if (!map) return;
         // Clear existing markers
         markers.forEach(marker => map.removeLayer(marker));
         markers = [];
+        Object.keys(markerById).forEach(id => { delete markerById[id]; });
 
-        // Add new markers
+        // Add new markers, only for results that have a valid position (the others stay in the list)
         pharmaciesToShow.forEach(pharmacy => {
-            const marker = L.marker([pharmacy.lat, pharmacy.lng])
+            const model = DL.describeItem(pharmacy);
+            if (!model.onMap) return;
+            const marker = L.marker([model.lat, model.lng], DL.markerOptions(pharmacy.name))
                 .addTo(map)
-                .bindPopup(`<b>${pharmacy.name}</b><br>${pharmacy.location}`);
+                .bindPopup(DL.popupHtml(model));
 
             markers.push(marker);
+            markerById[pharmacy.id] = marker;
         });
 
         // Adjust map view to show all markers if there are any
-        if (pharmaciesToShow.length > 0) {
+        if (markers.length > 0) {
             const markerGroup = new L.featureGroup(markers);
             map.fitBounds(markerGroup.getBounds().pad(0.2));
         }
@@ -200,7 +239,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 
         displayPharmacies(filteredPharmacies);
-        updateMapMarkers(filteredPharmacies);
     }
 
     // Sort pharmacies
@@ -229,74 +267,93 @@ document.addEventListener('DOMContentLoaded', function() {
         pharmaciesList.innerHTML = '';
 
         if (pharmaciesToDisplay.length === 0) {
-            pharmaciesList.innerHTML = '<p class="no-results">No pharmacies found matching your criteria.</p>';
+            DS.show(pharmaciesList, 'no-match', { kind: 'pharmacies' });
+            if (statusEl) statusEl.textContent = DS.statusText('no-match', { kind: 'pharmacies' });
+            updateMapMarkers([]);
             return;
         }
+        if (statusEl) statusEl.textContent = pharmaciesToDisplay.length + (pharmaciesToDisplay.length === 1 ? ' pharmacy found.' : ' pharmacies found.');
 
         const sortBy = sortSelect.value;
         const sortedPharmacies = sortPharmacies(pharmaciesToDisplay, sortBy);
 
-        sortedPharmacies.forEach(pharmacy => {
-            const pharmacyCard = document.createElement('div');
-            pharmacyCard.className = 'pharmacy-card';
-            pharmacyCard.innerHTML = `
-                <div class="pharmacy-image" style="background-image: url('${pharmacy.image}')"></div>
+        const count = sortedPharmacies.length + (sortedPharmacies.length === 1 ? ' pharmacy' : ' pharmacies');
+        DL.renderList(pharmaciesList, sortedPharmacies, {
+            label: count + ' (sample listings)',
+            itemClass: 'pharmacy-card',
+            renderItem: pharmacy => {
+                const model = DL.describeItem(pharmacy, { address: ['location'] });
+                const hours = pharmacy.hours || {};
+                return `
+                <div class="pharmacy-image" style="background-image: url('${DS.escapeHtml(pharmacy.image)}')" role="presentation"></div>
                 <div class="pharmacy-info">
-                    <h4 class="pharmacy-name">${pharmacy.name}</h4>
-                    <p class="pharmacy-type">${pharmacy.type}</p>
-                    <p class="pharmacy-location"><i class="fas fa-map-marker-alt"></i> ${pharmacy.location}</p>
+                    <h4 class="pharmacy-name">${DS.escapeHtml(pharmacy.name)}</h4>
+                    <p class="pharmacy-type">${DS.escapeHtml(pharmacy.type)}</p>
+                    <p class="pharmacy-location"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> <span class="sr-only">Address: </span>${DS.escapeHtml(pharmacy.location)}</p>
+                    <p class="pharmacy-phone"><span class="sr-only">Phone: </span>${DS.escapeHtml(pharmacy.phone)}</p>
                     <div class="pharmacy-services">
-                        ${pharmacy.services.map(service =>
-                            `<span class="service-tag">${service}</span>`
+                        ${(pharmacy.services || []).map(service =>
+                            `<span class="service-tag">${DS.escapeHtml(service)}</span>`
                         ).join('')}
                     </div>
                     <div class="pharmacy-hours">
                         <div class="hours-item">
                             <span>Mon-Fri:</span>
-                            <span>${pharmacy.hours.monFri}</span>
+                            <span>${DS.escapeHtml(hours.monFri)}</span>
                         </div>
                         <div class="hours-item">
                             <span>Sat:</span>
-                            <span>${pharmacy.hours.sat}</span>
+                            <span>${DS.escapeHtml(hours.sat)}</span>
                         </div>
                         <div class="hours-item">
                             <span>Sun:</span>
-                            <span>${pharmacy.hours.sun}</span>
+                            <span>${DS.escapeHtml(hours.sun)}</span>
                         </div>
                     </div>
+                    ${DL.noMapNote(model)}
                     <div class="pharmacy-actions">
-                        <button class="btn-delivery" data-id="${pharmacy.id}">
-                            <i class="fas fa-truck"></i> Request Delivery
+                        <button type="button" class="btn-delivery" data-id="${DS.escapeHtml(pharmacy.id)}" aria-label="Request delivery from ${DS.escapeHtml(pharmacy.name)}">
+                            <i class="fas fa-truck" aria-hidden="true"></i> Request Delivery
                         </button>
-                        <button class="btn-call" data-phone="${pharmacy.phone}">
-                            <i class="fas fa-phone"></i> Call
-                        </button>
+                        ${DL.actionsHtml(model, { mapActive: Boolean(map) })}
                     </div>
                 </div>
             `;
-            pharmaciesList.appendChild(pharmacyCard);
+            }
         });
+        updateMapMarkers(sortedPharmacies);
+    }
 
-        // Add event listeners to buttons
-        document.querySelectorAll('.btn-delivery').forEach(button => {
-            button.addEventListener('click', function() {
-                const pharmacyId = parseInt(this.getAttribute('data-id'));
-                requestDelivery(pharmacyId);
-            });
-        });
+    // One listener for every button in the list (the list is rebuilt on each search).
+    pharmaciesList.addEventListener('click', function(e) {
+        const target = e.target;
+        const closest = (selector) => (target && typeof target.closest === 'function' ? target.closest(selector) : null);
+        const deliveryButton = closest('.btn-delivery');
+        if (deliveryButton) {
+            requestDelivery(deliveryButton.getAttribute('data-id'));
+            return;
+        }
+        const showButton = closest('.btn-show-on-map');
+        if (showButton) {
+            const id = showButton.getAttribute('data-id');
+            const pharmacy = pharmacies.find(p => String(p.id) === id);
+            DL.showOnMap(map, markerById[id], pharmacy ? pharmacy.name : 'this pharmacy', announce);
+            return;
+        }
+        const directionsButton = closest('.btn-directions');
+        if (directionsButton) {
+            const url = DL.directionsUrl(parseFloat(directionsButton.getAttribute('data-lat')), parseFloat(directionsButton.getAttribute('data-lng')));
+            if (url) window.open(url, '_blank', 'noopener');
+        }
+    });
 
-        document.querySelectorAll('.btn-call').forEach(button => {
-            button.addEventListener('click', function() {
-                const phone = this.getAttribute('data-phone');
-                // In a real app, this would initiate a phone call
-                alert(`Calling ${phone}`);
-            });
-        });
+    function announce(message) {
+        if (statusEl) statusEl.textContent = message;
     }
 
     // Request delivery function
     function requestDelivery(pharmacyId) {
-        const pharmacy = pharmacies.find(p => p.id === pharmacyId);
+        const pharmacy = pharmacies.find(p => String(p.id) === String(pharmacyId));
         if (!pharmacy) return;
 
         // Check if pharmacy offers delivery
@@ -316,10 +373,22 @@ document.addEventListener('DOMContentLoaded', function() {
         filterPharmacies();
     });
 
-    // Initialize with all pharmacies
-    displayPharmacies(pharmacies);
+    // The map does not depend on the list, so it starts first and the markers follow the list.
     initMap();
-    updateMapMarkers(pharmacies);
+    const loader = DS.createLoader({
+        container: pharmaciesList,
+        statusEl,
+        kind: 'pharmacies',
+        source: DS.sourceFor('pharmacies', () => SAMPLE_PHARMACIES, window),
+        isRecord: p => Boolean(p && typeof p.name === 'string' && p.name.trim() && typeof p.location === 'string' && Array.isArray(p.services)),
+        onReady: items => {
+            pharmacies = items;
+            filterPharmacies();
+        },
+        onError: () => updateMapMarkers([]),
+        onEmpty: () => updateMapMarkers([])
+    });
+    loader.run();
 });
 
 
