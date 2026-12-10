@@ -1,6 +1,10 @@
 document.addEventListener('DOMContentLoaded', function() {
-    // Mock pharmacy data
-    const pharmacies = [
+    const DS = window.DirectoryStates;
+    if (!DS) return;
+
+    // Sample listings for demonstration. They are not real pharmacies (see the notice on the page).
+    // A real source can be registered with window.ReliefDirectorySources.pharmacies (directory-states.js).
+    const SAMPLE_PHARMACIES = [
         {
             id: 1,
             name: "City Pharmacy",
@@ -105,7 +109,12 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     ];
 
+    let pharmacies = [];
+
     // DOM elements
+    const statusEl = document.getElementById('directory-status');
+    const demoNote = document.getElementById('demo-note');
+    if (demoNote) demoNote.textContent = DS.demoNotice('pharmacies');
     const pharmaciesList = document.querySelector('.pharmacies-list');
     const searchInput = document.querySelector('.search-box input');
     const pharmacyTypeFilter = document.getElementById('pharmacy-type');
@@ -127,6 +136,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function setUserMarker(location) {
+        if (!map) return;
         if (userMarker) {
             map.removeLayer(userMarker);
             userMarker = null;
@@ -144,21 +154,34 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     function initMap() {
-        // Use the saved location if there is one, otherwise a West Bengal overview
-        const userLocation = getUserLocation();
-        const center = userLocation || DEFAULT_CENTER;
+        const mapElement = document.getElementById('map');
+        if (!mapElement) return;
+        // The map library comes from a CDN. Without it the list still works.
+        if (typeof L === 'undefined') {
+            mapElement.textContent = 'The map could not be loaded. The pharmacy list still works.';
+            return;
+        }
+        try {
+            // Use the saved location if there is one, otherwise a West Bengal overview
+            const userLocation = getUserLocation();
+            const center = userLocation || DEFAULT_CENTER;
 
-        map = L.map('map').setView(center, userLocation ? 13 : 7);
+            map = L.map('map').setView(center, userLocation ? 13 : 7);
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        }).addTo(map);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
 
-        // Add marker for user's location if available
-        setUserMarker(userLocation);
+            // Add marker for user's location if available
+            setUserMarker(userLocation);
+        } catch (error) {
+            map = null;
+            mapElement.textContent = 'The map could not be shown. The pharmacy list still works.';
+        }
     }
 
     function updateMapMarkers(pharmaciesToShow) {
+        if (!map) return;
         // Clear existing markers
         markers.forEach(marker => map.removeLayer(marker));
         markers = [];
@@ -229,9 +252,11 @@ document.addEventListener('DOMContentLoaded', function() {
         pharmaciesList.innerHTML = '';
 
         if (pharmaciesToDisplay.length === 0) {
-            pharmaciesList.innerHTML = '<p class="no-results">No pharmacies found matching your criteria.</p>';
+            DS.show(pharmaciesList, 'no-match', { kind: 'pharmacies' });
+            if (statusEl) statusEl.textContent = DS.statusText('no-match', { kind: 'pharmacies' });
             return;
         }
+        if (statusEl) statusEl.textContent = pharmaciesToDisplay.length + (pharmaciesToDisplay.length === 1 ? ' pharmacy found.' : ' pharmacies found.');
 
         const sortBy = sortSelect.value;
         const sortedPharmacies = sortPharmacies(pharmaciesToDisplay, sortBy);
@@ -240,35 +265,35 @@ document.addEventListener('DOMContentLoaded', function() {
             const pharmacyCard = document.createElement('div');
             pharmacyCard.className = 'pharmacy-card';
             pharmacyCard.innerHTML = `
-                <div class="pharmacy-image" style="background-image: url('${pharmacy.image}')"></div>
+                <div class="pharmacy-image" style="background-image: url('${DS.escapeHtml(pharmacy.image)}')"></div>
                 <div class="pharmacy-info">
-                    <h4 class="pharmacy-name">${pharmacy.name}</h4>
-                    <p class="pharmacy-type">${pharmacy.type}</p>
-                    <p class="pharmacy-location"><i class="fas fa-map-marker-alt"></i> ${pharmacy.location}</p>
+                    <h4 class="pharmacy-name">${DS.escapeHtml(pharmacy.name)}</h4>
+                    <p class="pharmacy-type">${DS.escapeHtml(pharmacy.type)}</p>
+                    <p class="pharmacy-location"><i class="fas fa-map-marker-alt"></i> ${DS.escapeHtml(pharmacy.location)}</p>
                     <div class="pharmacy-services">
                         ${pharmacy.services.map(service =>
-                            `<span class="service-tag">${service}</span>`
+                            `<span class="service-tag">${DS.escapeHtml(service)}</span>`
                         ).join('')}
                     </div>
                     <div class="pharmacy-hours">
                         <div class="hours-item">
                             <span>Mon-Fri:</span>
-                            <span>${pharmacy.hours.monFri}</span>
+                            <span>${DS.escapeHtml(pharmacy.hours && pharmacy.hours.monFri)}</span>
                         </div>
                         <div class="hours-item">
                             <span>Sat:</span>
-                            <span>${pharmacy.hours.sat}</span>
+                            <span>${DS.escapeHtml(pharmacy.hours && pharmacy.hours.sat)}</span>
                         </div>
                         <div class="hours-item">
                             <span>Sun:</span>
-                            <span>${pharmacy.hours.sun}</span>
+                            <span>${DS.escapeHtml(pharmacy.hours && pharmacy.hours.sun)}</span>
                         </div>
                     </div>
                     <div class="pharmacy-actions">
-                        <button class="btn-delivery" data-id="${pharmacy.id}">
+                        <button class="btn-delivery" data-id="${DS.escapeHtml(pharmacy.id)}">
                             <i class="fas fa-truck"></i> Request Delivery
                         </button>
-                        <button class="btn-call" data-phone="${pharmacy.phone}">
+                        <button class="btn-call" data-phone="${DS.escapeHtml(pharmacy.phone)}">
                             <i class="fas fa-phone"></i> Call
                         </button>
                     </div>
@@ -316,10 +341,22 @@ document.addEventListener('DOMContentLoaded', function() {
         filterPharmacies();
     });
 
-    // Initialize with all pharmacies
-    displayPharmacies(pharmacies);
+    // The map does not depend on the list, so it starts first and the markers follow the list.
     initMap();
-    updateMapMarkers(pharmacies);
+    const loader = DS.createLoader({
+        container: pharmaciesList,
+        statusEl,
+        kind: 'pharmacies',
+        source: DS.sourceFor('pharmacies', () => SAMPLE_PHARMACIES, window),
+        isRecord: p => Boolean(p && typeof p.name === 'string' && p.name.trim() && typeof p.location === 'string' && Array.isArray(p.services)),
+        onReady: items => {
+            pharmacies = items;
+            filterPharmacies();
+        },
+        onError: () => updateMapMarkers([]),
+        onEmpty: () => updateMapMarkers([])
+    });
+    loader.run();
 });
 
 

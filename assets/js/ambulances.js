@@ -1,6 +1,9 @@
 document.addEventListener('DOMContentLoaded', function() {
-    // Mock ambulance services data
-    const ambulanceServices = [
+    const DS = window.DirectoryStates;
+
+    // Sample listings for demonstration. They are not real ambulance services (see the notice on the page).
+    // A real source can be registered with window.ReliefDirectorySources.ambulances (directory-states.js).
+    const SAMPLE_AMBULANCES = [
         {
             id: 1,
             name: "City Emergency Medical Services",
@@ -43,7 +46,12 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     ];
 
+    let ambulanceServices = [];
+
     // DOM elements
+    const statusEl = document.getElementById('directory-status');
+    const demoNote = document.getElementById('demo-note');
+    if (demoNote && DS) demoNote.textContent = DS.demoNotice('ambulances');
     const ambulanceList = document.querySelector('.ambulance-list');
     const call911Button = document.querySelector('.btn-call-911');
     const requestButton = document.querySelector('.btn-request');
@@ -61,6 +69,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function setUserMarker(location) {
+        if (!map) return;
         if (userMarker) {
             map.removeLayer(userMarker);
             userMarker = null;
@@ -115,11 +124,12 @@ document.addEventListener('DOMContentLoaded', function() {
         // Add marker for user's location if available
         setUserMarker(userLocation);
 
-        // Add ambulance markers
+        // The ambulance markers are added once the list has loaded.
         updateMapMarkers(ambulanceServices);
     }
 
     function updateMapMarkers(ambulancesToShow) {
+        if (!map) return;
         // Clear existing markers
         markers.forEach(marker => map.removeLayer(marker));
         markers = [];
@@ -135,7 +145,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const marker = L.marker([ambulance.lat, ambulance.lng], { icon: ambulanceIcon })
                 .addTo(map)
-                .bindPopup(`<b>${ambulance.name}</b><br>${ambulance.location}<br>Phone: ${ambulance.phone}`);
+                .bindPopup(`<b>${esc(ambulance.name)}</b><br>${esc(ambulance.location)}<br>Phone: ${esc(ambulance.phone)}`);
 
             markers.push(marker);
         });
@@ -148,24 +158,29 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Display ambulance services
+    function esc(value) {
+        return DS ? DS.escapeHtml(value) : String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     function displayAmbulanceServices() {
         ambulanceList.innerHTML = '';
+        if (statusEl) statusEl.textContent = ambulanceServices.length + (ambulanceServices.length === 1 ? ' ambulance service listed.' : ' ambulance services listed.');
 
         ambulanceServices.forEach(ambulance => {
             const ambulanceItem = document.createElement('div');
             ambulanceItem.className = 'ambulance-item';
             ambulanceItem.innerHTML = `
                 <div class="ambulance-info">
-                    <h4>${ambulance.name}</h4>
-                    <p><i class="fas fa-map-marker-alt"></i> ${ambulance.location}</p>
-                    <p><i class="fas fa-phone"></i> ${ambulance.phone}</p>
-                    <p><i class="fas fa-clock"></i> Avg. response time: ${ambulance.responseTime}</p>
+                    <h4>${esc(ambulance.name)}</h4>
+                    <p><i class="fas fa-map-marker-alt"></i> ${esc(ambulance.location)}</p>
+                    <p><i class="fas fa-phone"></i> ${esc(ambulance.phone)}</p>
+                    <p><i class="fas fa-clock"></i> Response time (sample figure, not confirmed): ${esc(ambulance.responseTime)}</p>
                 </div>
                 <div class="ambulance-actions">
-                    <button class="btn-call" data-phone="${ambulance.phone}">
+                    <button class="btn-call" data-phone="${esc(ambulance.phone)}">
                         <i class="fas fa-phone"></i> Call
                     </button>
-                    <button class="btn-directions" data-lat="${ambulance.lat}" data-lng="${ambulance.lng}">
+                    <button class="btn-directions" data-lat="${esc(ambulance.lat)}" data-lng="${esc(ambulance.lng)}">
                         <i class="fas fa-directions"></i> Directions
                     </button>
                 </div>
@@ -202,9 +217,29 @@ document.addEventListener('DOMContentLoaded', function() {
         alert('Opening non-emergency medical transport request form');
     });
 
-    // Initialize the page
-    displayAmbulanceServices();
-    initMap();
+    function showAmbulances(items) {
+        ambulanceServices = items;
+        displayAmbulanceServices();
+        updateMapMarkers(items);
+    }
+
+    // The emergency buttons above work without the list, the map or any data. The list itself
+    // goes through the shared states; without that script the sample list is shown directly.
+    try { initMap(); } catch (error) { map = null; }
+    if (DS) {
+        DS.createLoader({
+            container: ambulanceList,
+            statusEl,
+            kind: 'ambulances',
+            source: DS.sourceFor('ambulances', () => SAMPLE_AMBULANCES, window),
+            isRecord: a => Boolean(a && typeof a.name === 'string' && a.name.trim()),
+            onReady: showAmbulances,
+            onError: () => updateMapMarkers([]),
+            onEmpty: () => updateMapMarkers([])
+        }).run();
+    } else {
+        showAmbulances(SAMPLE_AMBULANCES);
+    }
 });
 
 
