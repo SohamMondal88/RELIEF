@@ -30,6 +30,23 @@
   var MAX_QUERY_LENGTH = 100;
   var ORIGINS = ['official', 'relief'];
 
+  // Taxonomy used by the hub (Issue #46). Keys are stored in the data file; labels are shown to people.
+  var EMERGENCY_TYPES = {
+    any: 'Any emergency: who to call',
+    medical: 'Medical emergency and first aid',
+    disaster: 'Disaster and severe weather'
+  };
+  var AUDIENCES = {
+    everyone: 'Everyone',
+    travellers: 'Travellers and visitors',
+    caregivers: 'Caregivers and families',
+    'health-workers': 'Health workers and volunteers'
+  };
+  var CATEGORIES = {
+    emergency: 'Emergency guidance',
+    general: 'General health and planning (not for emergencies)'
+  };
+
   var NUMBER_LABELS = EC.STATUS_LABELS;
   var RESOURCE_LABELS = {
     verified: 'Checked',
@@ -56,6 +73,15 @@
     return typeof v === 'string' && /^[a-z0-9-]+\.html(#[a-z0-9-]+)?$/.test(v);
   }
 
+  /** Optional list of known keys. Missing is allowed (the hub shows it as "Not categorised"); unknown keys are not. */
+  function checkList(value, allowed, name, errors) {
+    if (value === undefined) return;
+    if (!Array.isArray(value)) { errors.push(name + ' must be a list'); return; }
+    value.forEach(function (v) {
+      if (typeof v !== 'string' || !Object.prototype.hasOwnProperty.call(allowed, v)) errors.push(name + ' has an unknown value');
+    });
+  }
+
   function validateResource(r, now) {
     var errors = [];
     if (!isPlainObject(r)) return { valid: false, errors: ['record is not an object'] };
@@ -71,6 +97,11 @@
     } else if (r.origin === 'relief') {
       if (!isInternalPath(r.url)) errors.push('relief resource needs a relative page url');
     }
+    checkList(r.emergencyTypes, EMERGENCY_TYPES, 'emergencyTypes', errors);
+    checkList(r.audience, AUDIENCES, 'audience', errors);
+    if (r.category !== undefined && !Object.prototype.hasOwnProperty.call(CATEGORIES, r.category)) {
+      errors.push('category must be one of ' + Object.keys(CATEGORIES).join(', '));
+    }
     if (r.lastChecked !== null && r.lastChecked !== undefined) {
       var d = EC.parseDate(r.lastChecked);
       if (!d) errors.push('lastChecked must be YYYY-MM-DD or null');
@@ -80,7 +111,8 @@
   }
 
   function loadResources(raw, now) {
-    var empty = { ok: false, resources: [], rejected: [], maxAgeDays: EC.DEFAULT_MAX_AGE_DAYS };
+    // state: 'ok' | 'empty' (a valid file with no resources yet) | 'unavailable' (missing, wrong shape or every record rejected)
+    var empty = { ok: false, state: 'unavailable', resources: [], rejected: [], maxAgeDays: EC.DEFAULT_MAX_AGE_DAYS };
     if (!isPlainObject(raw) || !Array.isArray(raw.resources)) return empty;
     var maxAge = typeof raw.reviewIntervalDays === 'number' && raw.reviewIntervalDays > 0 ? raw.reviewIntervalDays : EC.DEFAULT_MAX_AGE_DAYS;
     var out = [];
@@ -98,10 +130,14 @@
         source: { name: r.source.name.trim(), url: r.origin === 'official' ? r.source.url.trim() : null },
         lastChecked: r.lastChecked || null,
         checkNote: nonEmpty(r.checkNote) ? r.checkNote.trim() : '',
-        keywords: Array.isArray(r.keywords) ? r.keywords.filter(nonEmpty) : []
+        keywords: Array.isArray(r.keywords) ? r.keywords.filter(nonEmpty) : [],
+        emergencyTypes: Array.isArray(r.emergencyTypes) ? r.emergencyTypes.slice() : [],
+        audience: Array.isArray(r.audience) ? r.audience.slice() : [],
+        category: r.category || null
       });
     });
-    return { ok: out.length > 0, resources: out, rejected: rejected, maxAgeDays: maxAge };
+    var state = out.length > 0 ? 'ok' : (raw.resources.length === 0 ? 'empty' : 'unavailable');
+    return { ok: out.length > 0, state: state, resources: out, rejected: rejected, maxAgeDays: maxAge };
   }
 
   /**
@@ -137,7 +173,8 @@
           sourceName: r.source.name, sourceUrl: r.source.url,
           checked: r.lastChecked, checkNote: r.checkNote,
           status: EC.reviewStatus({ verified: r.lastChecked }, now, resourcesDir.maxAgeDays),
-          keywords: r.keywords
+          keywords: r.keywords,
+          emergencyTypes: r.emergencyTypes, audience: r.audience, category: r.category
         });
       });
     }
@@ -188,14 +225,16 @@
     return scored.map(function (s) { return s.e; });
   }
 
-  function statusText(entry) {
-    var labels = entry.kind === 'number' ? NUMBER_LABELS : RESOURCE_LABELS;
+  function statusText(entry, opts) {
+    var labels = entry.kind === 'number' ? NUMBER_LABELS : ((opts && opts.labels) || RESOURCE_LABELS);
     return labels[entry.status] || labels.unverified;
   }
 
-  function renderEntry(entry) {
+  /** opts (optional): { labels: status -> text for resources, dateWord: 'checked' | 'reviewed' } */
+  function renderEntry(entry, opts) {
     var esc = EC.escapeHtml;
-    var dateText = entry.status === 'unverified' ? 'No check date' : 'Last checked ' + EC.formatDate(entry.checked);
+    var word = (opts && opts.dateWord) || 'checked';
+    var dateText = entry.status === 'unverified' ? 'No ' + (word === 'reviewed' ? 'review' : 'check') + ' date' : 'Last ' + word + ' ' + EC.formatDate(entry.checked);
     var html = '<li class="ec-contact ec-' + entry.status + '" data-entry-id="' + esc(entry.id) + '" data-kind="' + esc(entry.kind) + '" data-status="' + entry.status + '">';
     html += '<p class="ec-scope">' + esc(entry.scopeLabel) + ' &middot; ' + esc(entry.regionName) + '</p>';
     html += '<h3 class="ec-service">' + esc(entry.title) + '</h3>';
@@ -208,7 +247,7 @@
       html += '<a class="ed-open" href="' + esc(entry.url) + '"' +
         (external ? ' rel="noopener noreferrer"' : '') + '>' + (external ? 'Open official page' : 'Open this RELIEF page') + '</a>';
     }
-    html += '<p class="ec-status"><span class="ec-badge ec-badge-' + entry.status + '">' + esc(statusText(entry)) + '</span> <span class="ec-date">' + esc(dateText) + '</span></p>';
+    html += '<p class="ec-status"><span class="ec-badge ec-badge-' + entry.status + '">' + esc(statusText(entry, opts)) + '</span> <span class="ec-date">' + esc(dateText) + '</span></p>';
     if (entry.sourceUrl) {
       html += '<p class="ec-source">Source: <a href="' + esc(entry.sourceUrl) + '" rel="noopener noreferrer">' + esc(entry.sourceName) + '</a></p>';
     } else {
@@ -238,7 +277,7 @@
     var results = state.results || [];
     if (results.length === 0) return { html: notes + renderMessage(NO_RESULTS), summary: 'No matching resources.' };
     return {
-      html: notes + '<ul class="ec-list">' + results.map(renderEntry).join('') + '</ul>',
+      html: notes + '<ul class="ec-list">' + results.map(function (e) { return renderEntry(e); }).join('') + '</ul>',
       summary: results.length + (results.length === 1 ? ' resource' : ' resources') + ' shown.'
     };
   }
@@ -294,7 +333,12 @@
     MAX_QUERY_LENGTH: MAX_QUERY_LENGTH,
     NO_RESULTS: NO_RESULTS,
     UNAVAILABLE: UNAVAILABLE,
+    EMERGENCY_TYPES: EMERGENCY_TYPES,
+    AUDIENCES: AUDIENCES,
+    CATEGORIES: CATEGORIES,
     isInternalPath: isInternalPath,
+    statusText: statusText,
+    fetchJson: fetchJson,
     validateResource: validateResource,
     loadResources: loadResources,
     buildEntries: buildEntries,

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/leaflet@1.7.1/dist/leaflet.js; style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet@1.7.1/dist/leaflet.css https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://fonts.googleapis.com/; font-src 'self' https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com/leaflet@1.7.1/dist/images/ https://encrypted-tbn0.gstatic.com https://jovialjourneys.co.in https://kalyaniinfrastructure.com; connect-src 'self' https://nominatim.openstreetmap.org; frame-src https://www.google.com/maps/embed; worker-src 'self'; manifest-src 'self'; media-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#00b894">
+    <title>Disaster-Ready Emergency Hub | Relief</title>
+    <link rel="stylesheet" href="../assets/css/emergency-contacts.css">
+    <link rel="stylesheet" href="../assets/css/emergency-directory.css">
+    <link rel="stylesheet" href="../assets/css/emergency-hub.css">
+    <link rel="icon" type="image/jpg" href="../assets/images/favicon.jpg">
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header class="ed-header">
+        <a href="../index.html" class="ed-brand"><img src="../assets/images/logo.jpg" alt="" width="40" height="40"> <span>Relief</span></a>
+        <nav aria-label="Main navigation" class="ed-nav">
+            <a href="../index.html">Home</a>
+            <a href="ambulances.html">Ambulances</a>
+            <a href="emergency-directory.html">Directory</a>
+            <a href="firstaid.html">First aid</a>
+        </nav>
+    </header>
+
+    <main id="main-content" class="ed-wrap" tabindex="-1">
+        <h1>Disaster-ready emergency hub</h1>
+        <p class="ed-emergency" role="note">
+            <strong>Life in danger? Call your local emergency number first: <a href="tel:112">112</a> in India.</strong>
+            RELIEF is not an emergency service. It does not dispatch help, track your call or contact anyone for you. This page works without signing in and without your location.
+        </p>
+
+        <div id="emergency-hub-root">
+            <section aria-labelledby="eh-route-title" class="eh-route">
+                <h2 id="eh-route-title">1. Call local emergency services</h2>
+                <div class="ed-field">
+                    <label for="emergency-hub-region">Region</label>
+                    <select id="emergency-hub-region" class="ec-select">
+                        <option value="">All regions</option>
+                        <option value="IN" selected>India</option>
+                    </select>
+                </div>
+                <div id="emergency-hub-route">
+                    <p class="ec-loading">Loading numbers. Do not wait in an emergency: call <a href="tel:112">112</a> (India) or your local emergency number.</p>
+                </div>
+            </section>
+
+            <section aria-labelledby="eh-find-title" class="eh-find">
+                <h2 id="eh-find-title">2. Find guidance and resources</h2>
+                <div class="ed-controls">
+                    <div class="ed-field">
+                        <label for="emergency-hub-query">Search resources</label>
+                        <input type="search" id="emergency-hub-query" class="ec-select" maxlength="100" autocomplete="off" placeholder="for example flood, first aid, travel">
+                    </div>
+                    <div class="ed-field">
+                        <label for="emergency-hub-groupby">Group by</label>
+                        <select id="emergency-hub-groupby" class="ec-select">
+                            <option value="type">Emergency type</option>
+                            <option value="audience">Audience</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="eh-check">
+                    <input type="checkbox" id="emergency-hub-attention">
+                    <label for="emergency-hub-attention">Only show resources that need review</label>
+                </div>
+                <p id="emergency-hub-live" class="ec-sr" role="status" aria-live="polite"></p>
+                <div id="emergency-hub-results">
+                    <p class="ec-loading">Loading resources.</p>
+                </div>
+            </section>
+        </div>
+        <noscript><p class="ec-fallback">The hub needs JavaScript. Numbers by region are on the <a href="ambulances.html#emergency-contacts">ambulance page</a>. In an emergency call <a href="tel:112">112</a> (India) or your local emergency number.</p></noscript>
+
+        <section aria-labelledby="eh-about-title" class="ed-about">
+            <h2 id="eh-about-title">How to read the labels</h2>
+            <ul>
+                <li><strong>Reviewed</strong>: a person opened the source on the date shown and the date is inside the review window.</li>
+                <li><strong>Review overdue</strong>: the last review is older than the review window. Details may have changed.</li>
+                <li><strong>Not reviewed</strong>: nobody has recorded a review. Treat it as unconfirmed.</li>
+                <li>Pages on RELIEF itself are not official health authority pages. First aid guides are general information, not medical advice.</li>
+            </ul>
+        </section>
+    </main>
+
+    <script src="../assets/js/emergency-contacts.js"></script>
+    <script src="../assets/js/emergency-directory.js"></script>
+    <script src="../assets/js/emergency-hub.js"></script>
+</body>
+</html>

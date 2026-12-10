@@ -1,0 +1,14 @@
+/* Disaster-ready hub (Issue #46). Builds on emergency-contacts.css and emergency-directory.css. */
+.eh-route, .eh-find { background: #fff; border: 1px solid #d9dee5; border-radius: 12px; padding: 16px; margin: 16px 0; }
+.eh-route h2, .eh-find h2 { margin-top: 0; font-size: 1.2rem; }
+.eh-check { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 4px 0 8px; }
+.eh-check input { width: 24px; height: 24px; }
+.eh-banner { border-radius: 8px; padding: 10px 12px; margin: 8px 0 12px; border: 2px solid; }
+.eh-banner-warn { border-color: #b45309; background: #fffbeb; color: #5b2a06; }
+.eh-banner-ok { border-color: #1b7f4b; background: #f0fdf4; color: #14532d; }
+.eh-section { margin-top: 20px; }
+.eh-section h3 { margin: 0 0 4px; font-size: 1.1rem; }
+.eh-general { border-top: 2px dashed #9ca3af; padding-top: 12px; }
+.eh-group { margin-top: 12px; }
+.eh-group-title { margin: 0 0 6px; font-size: 1rem; color: #374151; }
+.eh-count { font-weight: 400; }
